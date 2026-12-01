@@ -41,6 +41,9 @@ importers:
       '@linopress/linear':
         specifier: workspace:*
         version: link:../linear
+      '@linopress/markdown':
+        specifier: workspace:*
+        version: link:../markdown
       '@linopress/typedoc':
         specifier: workspace:*
         version: link:../typedoc
@@ -57,6 +60,12 @@ importers:
   packages/core: {}
 
   packages/linear:
+    dependencies:
+      '@linopress/core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/markdown:
     dependencies:
       '@linopress/core':
         specifier: workspace:*

@@ -52,13 +52,12 @@ describe("readMarkdownPages", () => {
 });
 
 describe("generateMarkdown (example)", () => {
-  const options = (edition: string) =>
-    fileURLToPath(new URL(`../../../example/typedoc.${edition}.json`, import.meta.url));
+  const options = fileURLToPath(new URL("../../../example/typedoc.json", import.meta.url));
 
   it("produces one page per module, with @internal only in the internal edition", async () => {
-    const internal = await generateMarkdown({ options: options("internal") });
+    const internal = await generateMarkdown({ options });
     temps.push(internal.out);
-    const pub = await generateMarkdown({ options: options("public") });
+    const pub = await generateMarkdown({ options, overrides: { excludeInternal: true } });
     temps.push(pub.out);
 
     expect(internal.pages.map((p) => p.path)).toEqual([
@@ -73,7 +72,7 @@ describe("generateMarkdown (example)", () => {
   });
 
   it("records each module page's source file, even with disableSources", async () => {
-    const { out, pages } = await generateMarkdown({ options: options("internal") });
+    const { out, pages } = await generateMarkdown({ options });
     temps.push(out);
     const src = fileURLToPath(new URL("../../../example/src/", import.meta.url));
     const sources = Object.fromEntries(pages.map((p) => [p.path, p.sources]));
@@ -87,7 +86,7 @@ describe("generateMarkdown (example)", () => {
   });
 
   it("copies images from doc comments to _media/, referenced relatively", async () => {
-    const { out, pages } = await generateMarkdown({ options: options("internal") });
+    const { out, pages } = await generateMarkdown({ options });
     temps.push(out);
     const client = pages.find((p) => p.path === "client.md");
     expect(findImages(client?.content ?? "", "client.md")).toEqual([

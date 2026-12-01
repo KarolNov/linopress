@@ -64,7 +64,6 @@ export {
 } from "./target.ts";
 export {
   applyTransforms,
-  defaultTransforms,
   type MarkdownTransform,
   stripHtmlAnchors,
   unlinkInPageLinks,

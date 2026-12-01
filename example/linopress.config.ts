@@ -1,20 +1,25 @@
 import { defineConfig } from "linopress-cli/config";
 
-// Set LINOPRESS_TEAM to a Linear team id to plan or push the internal edition against it.
+// Set LINOPRESS_TEAM to a Linear team id to push the internal edition to it. Without it, the
+// internal edition can still be planned and printed.
 const team = process.env["LINOPRESS_TEAM"];
 
 export default defineConfig({
   editions: {
     // Everything, including @internal APIs: synced to Linear Documents, nested under an index doc.
     internal: {
-      typedoc: "typedoc.internal.json",
+      typedoc: "typedoc.json",
       title: "Acme Billing API (internal)",
-      ...(team ? { linear: { team } } : {}),
+      target: "linear",
+      team,
     },
-    // @internal excluded: the Markdown for a public docs site.
+    // @internal left out: Markdown files for a public docs site (VitePress or any other).
     public: {
-      typedoc: "typedoc.public.json",
+      typedoc: "typedoc.json",
+      typedocOptions: { excludeInternal: true },
       title: "Acme Billing API",
+      target: "markdown",
+      out: "docs/api",
     },
   },
 });

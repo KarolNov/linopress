@@ -7,3 +7,4 @@ export {
   LinearApiError,
 } from "./client.ts";
 export { LinearTarget, type LinearTargetOptions } from "./target.ts";
+export { linearTransforms } from "./transforms.ts";

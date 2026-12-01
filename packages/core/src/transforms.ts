@@ -1,6 +1,10 @@
 import { mapProse } from "./prose.ts";
 
-/** A pure Markdown → Markdown step applied to every page before hashing and push. */
+/**
+ * A pure Markdown → Markdown step applied to every page before hashing and push. Which ones run is
+ * the target's choice: Linear needs anchors and in-page links removed (`linearTransforms` in
+ * `@linopress/linear`), while a Markdown docs site keeps both.
+ */
 export type MarkdownTransform = (markdown: string) => string;
 
 /**
@@ -16,12 +20,6 @@ export const stripHtmlAnchors: MarkdownTransform = (markdown) =>
  */
 export const unlinkInPageLinks: MarkdownTransform = (markdown) =>
   mapProse(markdown, (line) => line.replace(/(?<!!)\[([^\]]*)\]\(#[^)\s]*\)/g, "$1"));
-
-/** Transforms applied by default (tuned for Linear; see docs/spike-findings.md, "Rendering"). */
-export const defaultTransforms: readonly MarkdownTransform[] = [
-  stripHtmlAnchors,
-  unlinkInPageLinks,
-];
 
 /** Runs `transforms` left to right. */
 export function applyTransforms(

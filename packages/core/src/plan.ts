@@ -59,7 +59,7 @@ export interface PlanOptions {
   readonly footer?: (node: DocNode) => string;
   /** Images to resolve. When omitted, images are left as written and not reported. */
   readonly assets?: SyncAssets;
-  /** Markdown clean-up before link rewriting. Defaults to `defaultTransforms`. */
+  /** Markdown clean-up before link rewriting. Defaults to none; the target picks them. */
   readonly transforms?: readonly MarkdownTransform[];
 }
 
