@@ -1,0 +1,9 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/linear" },
+    { "path": "packages/typedoc" },
+    { "path": "packages/cli" }
+  ]
+}
