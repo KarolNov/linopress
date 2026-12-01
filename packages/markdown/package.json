@@ -1,0 +1,13 @@
+{
+  "name": "@linopress/markdown",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Markdown target for Linopress: writes an edition's pages to a folder for a static docs site.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linopress/core": "workspace:*"
+  }
+}

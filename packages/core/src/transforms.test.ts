@@ -4,12 +4,7 @@ import { rewriteLinks } from "./links.ts";
 import type { DocNode } from "./model.ts";
 import { mapProse } from "./prose.ts";
 import { renderDoc } from "./render.ts";
-import {
-  applyTransforms,
-  defaultTransforms,
-  stripHtmlAnchors,
-  unlinkInPageLinks,
-} from "./transforms.ts";
+import { applyTransforms, stripHtmlAnchors, unlinkInPageLinks } from "./transforms.ts";
 
 describe("mapProse", () => {
   it("skips fenced code and masks inline code", () => {
@@ -113,8 +108,10 @@ describe("render pipeline", () => {
   };
   const urlFor = () => "https://linear.app/x/document/money";
 
-  it("applies the default transforms before link rewriting", () => {
-    expect(renderDoc(node, { urlFor }).content).toBe(
+  const linear = [stripHtmlAnchors, unlinkInPageLinks];
+
+  it("applies the given transforms before link rewriting", () => {
+    expect(renderDoc(node, { urlFor, transforms: linear }).content).toBe(
       "| `amount` | [`Money`](https://linear.app/x/document/money) |\n\nSee BillingClient.\n",
     );
   });
@@ -126,10 +123,16 @@ describe("render pipeline", () => {
     expect(contentHash("| a |\n| -- |")).not.toBe(contentHash("| a |\n| ------ |"));
   });
 
-  it("transforms are composable and can be turned off", () => {
+  it("defaults to Linear's clean-up, [] applies none, and transforms compose", () => {
+    expect(renderDoc(node, { urlFor }).content).toBe(
+      renderDoc(node, { urlFor, transforms: linear }).content,
+    );
     expect(renderDoc(node, { urlFor, transforms: [] }).content).toContain(
       '<a id="property-amount"></a>',
     );
-    expect(applyTransforms("[a](#b)", [...defaultTransforms, (md) => md.toUpperCase()])).toBe("A");
+    expect(renderDoc(node, { urlFor, transforms: [] }).content).toContain(
+      "[BillingClient](#billingclient)",
+    );
+    expect(applyTransforms("[a](#b)", [...linear, (md) => md.toUpperCase()])).toBe("A");
   });
 });

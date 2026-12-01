@@ -19,6 +19,10 @@
       "types": "./dist/linear.d.ts",
       "default": "./dist/linear.js"
     },
+    "./markdown": {
+      "types": "./dist/markdown.d.ts",
+      "default": "./dist/markdown.js"
+    },
     "./typedoc": {
       "types": "./dist/typedoc.d.ts",
       "default": "./dist/typedoc.js"
@@ -57,6 +61,7 @@
   "devDependencies": {
     "@linopress/core": "workspace:*",
     "@linopress/linear": "workspace:*",
+    "@linopress/markdown": "workspace:*",
     "@linopress/typedoc": "workspace:*",
     "tsdown": "0.23.7",
     "typedoc": "0.28.20",

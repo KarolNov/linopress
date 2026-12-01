@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { commitUrl, makeFooter, repositoryWebUrl, sourceUrl } from "./footer.ts";
+import { commitUrl, makeFooter, makeHeader, repositoryWebUrl, sourceUrl } from "./footer.ts";
 
 const node = (sources?: string[]) => ({
   path: "client.md",
@@ -86,5 +86,15 @@ describe("makeFooter", () => {
   it("falls back to the page and the edition's source without known sources", () => {
     const footer = makeFooter({ ...base, sha: null, repository });
     expect(footer(node())).toContain("from `client.md` (`typedoc.json`). Edit");
+  });
+});
+
+describe("makeHeader", () => {
+  it("never closes the comment early, whatever runs of hyphens the source has", () => {
+    for (const source of ["a--b", "a--->b", "a----b", "a-->b"]) {
+      const header = makeHeader({ source, displayBase: "/repo" })(node());
+      expect(header.slice(4, -3)).not.toContain("--");
+      expect(header.endsWith(" -->")).toBe(true);
+    }
   });
 });

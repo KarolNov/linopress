@@ -5,11 +5,10 @@
   "description": "Acme Billing: a small example library documented with Linopress.",
   "type": "module",
   "scripts": {
-    "plan": "linopress plan internal",
-    "plan:public": "linopress plan public",
+    "plan": "linopress plan --all",
+    "push": "linopress push --all",
     "print": "linopress print internal",
-    "push": "linopress push internal",
-    "docs": "typedoc --options typedoc.public.json"
+    "docs": "linopress push public"
   },
   "devDependencies": {
     "linopress-cli": "workspace:*",

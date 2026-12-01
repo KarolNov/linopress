@@ -33,4 +33,7 @@ jobs:
       - run: pnpm build
       - run: pnpm test
       - name: Smoke-test the built CLI on the example
-        run: pnpm --filter linopress-example plan && pnpm --filter linopress-example plan:public
+        run: |
+          pnpm --filter linopress-example plan
+          pnpm --filter linopress-example docs
+          test -f example/docs/api/client.md && test ! -e example/docs/api/internal

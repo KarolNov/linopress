@@ -8,6 +8,7 @@ export default defineConfig({
     index: "src/index.ts",
     config: "src/config.ts",
     linear: "src/linear.ts",
+    markdown: "src/markdown.ts",
     typedoc: "src/typedoc.ts",
   },
   format: "esm",

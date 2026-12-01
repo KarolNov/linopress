@@ -10,27 +10,32 @@ across modules, `@deprecated`, GitHub alerts, mermaid, an image (`media/invoice-
 
 ## Setup
 
-- `typedoc.internal.json` / `typedoc.public.json`: the same TypeDoc options except `excludeInternal`.
-  `outputFileStrategy: "modules"` gives one page per module.
-- `linopress.config.ts`: two editions built from those configs.
+- `typedoc.json`: TypeDoc options for every edition. `outputFileStrategy: "modules"` gives one page
+  per module.
+- `linopress.config.ts`: two editions from that file. `internal` goes to Linear with everything;
+  `public` adds `typedocOptions: { excludeInternal: true }` and goes to Markdown files in `docs/api/`.
 
 ## Try it
 
 From the repo root, build the CLI once (`pnpm install && pnpm build`), then:
 
 ```bash
-pnpm --filter linopress-example plan          # internal edition: 5 pages, nested under the index
-pnpm --filter linopress-example plan:public   # public edition: 4 pages, no internal/retry
-pnpm --filter linopress-example print         # the Markdown each Linear doc would get
+pnpm --filter linopress-example plan    # both editions: internal (5 pages), public (4, no internal/retry)
+pnpm --filter linopress-example docs    # write the public edition to docs/api/
+pnpm --filter linopress-example print   # the Markdown each Linear doc would get
 ```
 
-To sync the internal edition to a Linear team (this creates real documents):
+`docs/api/` is gitignored here; a real project would commit it next to its VitePress config, or
+generate it in CI. Linopress lists the files it wrote in `docs/api/.linopress.json` and only ever
+deletes those, so hand-written pages in the same folder are safe.
+
+To publish both editions, the internal one to a Linear team (this creates real documents):
 
 ```bash
 export LINEAR_API_KEY=lin_api_…   # personal API key
 export LINOPRESS_TEAM=<teamId>    # `pnpm linear:whoami` at the repo root lists teams
 pnpm --filter linopress-example plan
-pnpm --filter linopress-example push
+pnpm --filter linopress-example push    # linopress push --all
 ```
 
 `push` writes `.linopress-manifest.json` here (gitignored), recording which Linear doc belongs to

@@ -13,6 +13,12 @@ export interface GenerateOptions {
   readonly out?: string;
   /** Extra TypeDoc options, applied over the options file. */
   readonly overrides?: Record<string, unknown>;
+  /**
+   * Folder that relative paths in `overrides` (`entryPoints`, `tsconfig`, `readme`, ...) resolve
+   * against, as paths in an options file resolve against that file. Defaults to the working
+   * directory.
+   */
+  readonly overridesBase?: string;
 }
 
 export interface GenerateResult {
@@ -70,7 +76,11 @@ function resolvePlugin(name: string): string {
 /** Reads the options file's `plugin` list, so ours can be added to it rather than replace it. */
 async function configuredPlugins(options: GenerateOptions): Promise<string[]> {
   const override = options.overrides?.["plugin"];
-  if (override !== undefined) return Array.isArray(override) ? override.map(String) : [];
+  if (override !== undefined) {
+    const base = resolve(options.overridesBase ?? ".");
+    const list = Array.isArray(override) ? override.map(String) : [];
+    return list.map((name) => (name.startsWith(".") ? resolve(base, name) : name));
+  }
   try {
     const file = resolve(options.options);
     const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
@@ -108,17 +118,35 @@ export async function generateMarkdown(options: GenerateOptions): Promise<Genera
   const tempOut = options.out === undefined;
   const out = resolve(options.out ?? (await mkdtemp(join(tmpdir(), "linopress-"))));
 
+  // Options passed to bootstrap resolve paths against the cwd, so overrides go through a reader
+  // instead, which runs after the options file and tsconfig and sets them with our base folder.
+  const { plugin: _plugin, ...overrides } = options.overrides ?? {};
+  const base = resolve(options.overridesBase ?? ".");
+  const overridesReader = {
+    name: "linopress-overrides",
+    order: 1000,
+    supportsPackages: false,
+    read(container: { setValue(name: string, value: unknown, configPath?: string): void }) {
+      for (const [name, value] of Object.entries(overrides)) {
+        container.setValue(name, value, base);
+      }
+    },
+  };
+
   try {
     const app = await typedoc.Application.bootstrapWithPlugins(
       {
         options: resolve(options.options),
-        ...options.overrides,
         plugin: [...new Set(plugins)],
         out,
         // Stale pages from earlier runs would otherwise be read back and synced.
         cleanOutputDir: true,
       },
-      [new typedoc.TypeDocReader(), new typedoc.TSConfigReader()],
+      [
+        new typedoc.TypeDocReader(),
+        new typedoc.TSConfigReader(),
+        overridesReader as unknown as InstanceType<typeof typedoc.TypeDocReader>,
+      ],
     );
     // Page url → the source files it documents, for footers that link to the code.
     const sources = new Map<string, string[]>();

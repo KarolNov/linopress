@@ -17,7 +17,10 @@ export interface RenderOptions {
    * The footer is **not** part of the hash, so a new commit sha alone doesn't re-push every doc.
    */
   readonly footer?: (node: DocNode) => string;
-  /** Markdown clean-up applied before link rewriting. Defaults to `defaultTransforms`. */
+  /**
+   * Markdown clean-up applied before link rewriting. Defaults to Linear's (`defaultTransforms`);
+   * pass `[]` for none.
+   */
   readonly transforms?: readonly MarkdownTransform[];
 }
 

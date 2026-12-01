@@ -93,8 +93,9 @@ Checked on the live pages (rendered DOM in the browser + `document.content` read
 is a lossy re-serialization. The manifest hash must be computed over the content we send, never over
 what Linear returns.
 
-Implemented in milestone 2 as `defaultTransforms` in `packages/core/src/transforms.ts`
-(`stripHtmlAnchors`, `unlinkInPageLinks`), with fragments dropped from rewritten links.
+Implemented in milestone 2 (`stripHtmlAnchors`, `unlinkInPageLinks` in `packages/core/src/transforms.ts`),
+with fragments dropped from rewritten links. Since milestone 4 they are Linear's choice
+(`linearTransforms` in `@linopress/linear`), not a global default: the Markdown target keeps anchors.
 
 ## Decisions for the real build
 
