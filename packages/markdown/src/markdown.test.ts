@@ -128,7 +128,7 @@ describe("applyFiles", () => {
   afterEach(() => rm(out, { recursive: true, force: true }));
 
   const enc = (s: string) => new TextEncoder().encode(s);
-  async function sync(files: OutputFile[]) {
+  async function sync(files: OutputFile[], force = false) {
     const state = await readOutputState(out, files);
     const p = planFiles(files, state);
     const events: string[] = [];
@@ -137,6 +137,7 @@ describe("applyFiles", () => {
       files,
       plan: p,
       owned: state.owned,
+      force,
       onEvent: (e) => events.push(`${e.kind} ${e.path}`),
     });
     return { plan: p, events };
@@ -181,6 +182,17 @@ describe("applyFiles", () => {
     const { events } = await sync([page("a.md", "generated")]);
     expect(events).toEqual(["updated a.md"]);
     expect(await readFile(join(out, "a.md"), "utf8")).toBe("generated");
+  });
+
+  it("won't replace a file it didn't write unless forced, then owns it", async () => {
+    await writeFile(join(out, "README.md"), "hand-written");
+    await expect(sync([page("README.md", "r")])).rejects.toThrow(/didn't write: README\.md/);
+    expect(await readFile(join(out, "README.md"), "utf8")).toBe("hand-written");
+    await expect(readdir(out)).resolves.toEqual(["README.md"]);
+
+    const { events } = await sync([page("README.md", "r")], true);
+    expect(events).toEqual(["updated README.md"]);
+    expect(JSON.parse(await readFile(join(out, RECORD_FILE), "utf8")).files).toEqual(["README.md"]);
   });
 
   it("refuses a record that points outside the folder", async () => {

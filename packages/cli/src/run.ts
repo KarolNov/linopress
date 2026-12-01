@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
   apply,
@@ -25,6 +25,7 @@ import {
 } from "@linopress/core";
 import { LinearTarget, linearTransforms } from "@linopress/linear";
 import {
+  adoptedPaths,
   applyFiles,
   formatFilePlan,
   isEmptyFilePlan,
@@ -34,7 +35,7 @@ import {
   renderMarkdownEdition,
 } from "@linopress/markdown";
 import { generateMarkdown, readMarkdownPages } from "@linopress/typedoc";
-import { type EditionConfig, type LoadedConfig, loadConfig } from "./config.ts";
+import { type EditionConfig, type LoadedConfig, loadConfig, overlaps } from "./config.ts";
 import { makeFooter, makeHeader, type Repository, repositoryWebUrl } from "./footer.ts";
 
 export const USAGE = `Usage: linopress <command> [edition | --all] [options]
@@ -54,6 +55,9 @@ Target (replaces the edition's target)
   --team <id>         Linear team to hold the docs
   --project <id>      Linear project to hold the docs
   --out <dir>         Write Markdown files to this folder instead of Linear
+
+Markdown
+  --force             push: replace files in the output folder that Linopress didn't write
 
 Linear
   --flat              Top-level docs with title prefixes instead of nesting under the index
@@ -86,6 +90,8 @@ type Flags = Record<string, string | boolean | undefined>;
 interface EditionSource {
   readonly typedoc?: string;
   readonly typedocOptions?: Readonly<Record<string, unknown>>;
+  /** Folder relative paths in `typedocOptions` resolve against: the config file's. */
+  readonly typedocOptionsBase?: string;
   readonly dir?: string;
 }
 
@@ -104,6 +110,8 @@ interface Resolved {
 
 const SOURCE_FLAGS = ["typedoc", "dir"];
 const TARGET_FLAGS = ["team", "project", "out"];
+/** Per-edition settings that make no sense applied to every edition at once. */
+const EDITION_FLAGS = ["flat", "title", "manifest"];
 
 function resolveEdition(
   loaded: LoadedConfig | null,
@@ -129,14 +137,20 @@ function resolveEdition(
   if (!name && names.length > 1 && !typedoc && !dir) {
     throw new UsageError(`Pick an edition (${names.join(", ")}) or pass --all`);
   }
-  // A source flag replaces the config's source entirely.
+  // The edition's TypeDoc options (e.g. `excludeInternal` for a public edition) stay with
+  // --typedoc: dropping them would quietly publish what the edition is meant to leave out.
+  const typedocOptions = fromConfig?.typedocOptions && {
+    typedocOptions: fromConfig.typedocOptions,
+    typedocOptionsBase: configDir,
+  };
+  // Otherwise a source flag replaces the config's source.
   const source: EditionSource = typedoc
-    ? { typedoc: resolve(cwd, typedoc) }
+    ? { typedoc: resolve(cwd, typedoc), ...typedocOptions }
     : dir
       ? { dir: resolve(cwd, dir) }
       : {
           ...(fromConfig?.typedoc && { typedoc: resolve(configDir, fromConfig.typedoc) }),
-          ...(fromConfig?.typedocOptions && { typedocOptions: fromConfig.typedocOptions }),
+          ...typedocOptions,
           ...(fromConfig?.dir && { dir: resolve(configDir, fromConfig.dir) }),
         };
 
@@ -147,13 +161,13 @@ function resolveEdition(
   if ([team, project, out].filter(Boolean).length > 1) {
     throw new UsageError("Pass one of --team, --project or --out");
   }
-  const mode = (configured?: LayoutMode): LayoutMode =>
-    flags["flat"] ? "flat" : (configured ?? "nested");
+  // A container flag only moves the edition; its configured layout still applies.
+  const configuredLayout = fromConfig?.target === "linear" ? fromConfig.layout : undefined;
+  const mode: LayoutMode = flags["flat"] ? "flat" : (configuredLayout ?? "nested");
   let target: TargetSpec;
   if (out) target = { kind: "markdown", out: resolve(cwd, out) };
-  else if (team) target = { kind: "linear", container: { type: "team", id: team }, mode: mode() };
-  else if (project)
-    target = { kind: "linear", container: { type: "project", id: project }, mode: mode() };
+  else if (team) target = { kind: "linear", container: { type: "team", id: team }, mode };
+  else if (project) target = { kind: "linear", container: { type: "project", id: project }, mode };
   else if (fromConfig?.target === "markdown")
     target = { kind: "markdown", out: resolve(configDir, fromConfig.out) };
   else {
@@ -163,7 +177,7 @@ function resolveEdition(
       : c?.project
         ? { type: "project", id: c.project }
         : null;
-    target = { kind: "linear", container, mode: mode(c?.layout) };
+    target = { kind: "linear", container, mode };
   }
   if (target.kind === "markdown" && flags["flat"]) {
     throw new UsageError("--flat only applies to Linear; Markdown files keep the source's folders");
@@ -206,6 +220,7 @@ async function loadPages(edition: EditionSource, cwd: string): Promise<Loaded> {
     const { out, pages } = await generateMarkdown({
       options,
       overrides: { logLevel: "Warn", ...edition.typedocOptions },
+      ...(edition.typedocOptionsBase && { overridesBase: edition.typedocOptionsBase }),
     });
     try {
       // TypeDoc copied embedded images to `_media/`; read them before the temp dir goes.
@@ -288,6 +303,7 @@ const OPTIONS = {
   team: { type: "string" },
   project: { type: "string" },
   out: { type: "string" },
+  force: { type: "boolean" },
   flat: { type: "boolean" },
   title: { type: "string" },
   manifest: { type: "string" },
@@ -310,19 +326,13 @@ interface Shared {
   readonly repository: () => Repository | null;
 }
 
-/** `README.md` (TypeDoc's default entry page), or `index.md` when that's what the source has. */
+/**
+ * `README.md` (TypeDoc's default entry page), or `index.md` when that's what the source has. Only
+ * for the Markdown target: Linear editions keep `README.md`, so existing synced docs don't move.
+ */
 function indexPathOf(pages: readonly Page[]): string {
   const has = (p: string) => pages.some((page) => page.path === p);
   return !has("README.md") && has("index.md") ? "index.md" : "README.md";
-}
-
-/** True when `a` and `b` are the same folder or one is inside the other. */
-function overlaps(a: string, b: string): boolean {
-  const inside = (x: string, y: string) => {
-    const rel = relative(y, x);
-    return !rel.startsWith("..") && !isAbsolute(rel);
-  };
-  return inside(a, b) || inside(b, a);
 }
 
 function listProblems(
@@ -340,9 +350,8 @@ async function runEdition(r: Resolved, shared: Shared, ctx: RunContext): Promise
   const { pages, source, assets } = await loadPages(r.source, ctx.cwd);
   const label = r.name ? `Edition "${r.name}": ` : "";
   const displayBase = realpathSync(config?.dir ?? ctx.cwd);
-  const indexPath = indexPathOf(pages);
-
   if (r.target.kind === "markdown") {
+    const indexPath = indexPathOf(pages);
     const { out } = r.target;
     if (r.source.dir && overlaps(out, r.source.dir)) {
       throw new UsageError(
@@ -378,12 +387,20 @@ async function runEdition(r: Resolved, shared: Shared, ctx: RunContext): Promise
       ctx.stdout(`${header}\nUp to date.\n`);
       return;
     }
+    const adopted = adoptedPaths(p);
+    if (adopted.length > 0 && !flags["force"]) {
+      throw new UsageError(
+        `${relative(ctx.cwd, out) || "."} has files Linopress didn't write: ${adopted.join(", ")}. ` +
+          "Move them, or pass --force to replace them (they are then deleted when their pages go away)",
+      );
+    }
     ctx.stdout(`${header}\n`);
     await applyFiles({
       out,
       files: edition.files,
       plan: p,
       owned: state.owned,
+      force: flags["force"] === true,
       onEvent: (e) => ctx.stdout(`  ${e.kind.padEnd(9)} ${e.path}\n`),
     });
     ctx.stdout("Done.\n");
@@ -391,7 +408,7 @@ async function runEdition(r: Resolved, shared: Shared, ctx: RunContext): Promise
   }
 
   const { container, mode } = r.target;
-  const nodes = layoutPages(pages, { mode, rootTitle: r.title, indexPath });
+  const nodes = layoutPages(pages, { mode, rootTitle: r.title });
   const footer = makeFooter({
     source,
     sha: shared.sha,
@@ -509,7 +526,9 @@ export async function run(argv: readonly string[], ctx: RunContext): Promise<num
     const config = await loadConfig(ctx.cwd, parsed.values.config);
     if (flags["all"]) {
       if (editionName) throw new UsageError(`Pass an edition or --all, not both`);
-      const conflicting = [...SOURCE_FLAGS, ...TARGET_FLAGS].filter((f) => flags[f] !== undefined);
+      const conflicting = [...SOURCE_FLAGS, ...TARGET_FLAGS, ...EDITION_FLAGS].filter(
+        (f) => flags[f] !== undefined,
+      );
       if (conflicting.length > 0) {
         throw new UsageError(
           `--all runs each edition as configured; drop ${conflicting.map((f) => `--${f}`).join(", ")}`,

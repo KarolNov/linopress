@@ -1,5 +1,6 @@
 export {
   type ApplyFilesOptions,
+  adoptedPaths,
   applyFiles,
   type FileAction,
   type FileActionKind,

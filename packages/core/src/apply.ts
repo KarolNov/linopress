@@ -23,7 +23,7 @@ export interface ApplyOptions {
   readonly entries: ManifestEntries;
   readonly target: DocumentTarget;
   readonly footer?: (node: DocNode) => string;
-  /** Markdown clean-up before link rewriting. Defaults to none; the target picks them. */
+  /** Markdown clean-up before link rewriting. Defaults to Linear's (`defaultTransforms`). */
   readonly transforms?: readonly MarkdownTransform[];
   /**
    * Images the docs embed, and the manifest's uploaded assets. New or changed files are uploaded

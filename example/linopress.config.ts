@@ -2,7 +2,8 @@ import { defineConfig } from "linopress-cli/config";
 
 // Set LINOPRESS_TEAM to a Linear team id to push the internal edition to it. Without it, the
 // internal edition can still be planned and printed.
-const team = process.env["LINOPRESS_TEAM"];
+// An empty value (e.g. a missing CI secret) counts as unset.
+const team = process.env["LINOPRESS_TEAM"] || undefined;
 
 export default defineConfig({
   editions: {

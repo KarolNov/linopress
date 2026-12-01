@@ -2,7 +2,7 @@ import { rewriteImages } from "./assets.ts";
 import { contentHash } from "./hash.ts";
 import { rewriteLinks } from "./links.ts";
 import type { DocNode } from "./model.ts";
-import { applyTransforms, type MarkdownTransform } from "./transforms.ts";
+import { applyTransforms, defaultTransforms, type MarkdownTransform } from "./transforms.ts";
 
 export interface RenderOptions {
   /** URL of the doc for an edition-relative path, if one exists (or is about to). */
@@ -17,7 +17,10 @@ export interface RenderOptions {
    * The footer is **not** part of the hash, so a new commit sha alone doesn't re-push every doc.
    */
   readonly footer?: (node: DocNode) => string;
-  /** Markdown clean-up applied before link rewriting. Defaults to none; the target picks them. */
+  /**
+   * Markdown clean-up applied before link rewriting. Defaults to Linear's (`defaultTransforms`);
+   * pass `[]` for none.
+   */
   readonly transforms?: readonly MarkdownTransform[];
 }
 
@@ -38,7 +41,7 @@ export interface RenderedDoc {
  * body, and a changed image gets a new URL, so it counts as a content change.
  */
 export function renderDoc(node: DocNode, options: RenderOptions): RenderedDoc {
-  const transformed = applyTransforms(node.content, options.transforms ?? []);
+  const transformed = applyTransforms(node.content, options.transforms ?? defaultTransforms);
   const links = rewriteLinks(transformed, node.path, options.urlFor);
   const images = options.assetUrlFor
     ? rewriteImages(links.content, node.path, options.assetUrlFor)

@@ -1,5 +1,5 @@
 import { access } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { LayoutMode } from "@linopress/core";
 
@@ -77,6 +77,15 @@ const TARGET_KEYS: Record<EditionConfig["target"], readonly string[]> = {
   markdown: ["out"],
 };
 
+/** True when `a` and `b` are the same folder or one is inside the other. */
+export function overlaps(a: string, b: string): boolean {
+  const inside = (x: string, y: string) => {
+    const rel = relative(y, x);
+    return !rel.startsWith("..") && !isAbsolute(rel);
+  };
+  return inside(a, b) || inside(b, a);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -84,8 +93,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * Checks a config's shape and returns it typed. Throws one error listing every problem, with the
  * path to each (`editions.public.out`), so typos and leftovers don't silently do nothing.
+ * `dir` is the config file's folder, which relative `out` folders resolve against.
  */
-export function validateConfig(raw: unknown): LinopressConfig {
+export function validateConfig(raw: unknown, dir: string = process.cwd()): LinopressConfig {
   const problems: string[] = [];
   const fail = (path: string, message: string) => problems.push(`${path}: ${message}`);
   const optionalString = (obj: Record<string, unknown>, key: string, path: string) => {
@@ -103,6 +113,8 @@ export function validateConfig(raw: unknown): LinopressConfig {
   optionalString(raw, "manifest", "config");
   optionalString(raw, "repository", "config");
   const editions = raw["editions"];
+  // Markdown output folders seen so far: each edition's record must be its own.
+  const outs: { name: string; out: string }[] = [];
   if (!isRecord(editions)) {
     fail("editions", "must be an object of named editions");
   } else {
@@ -151,6 +163,17 @@ export function validateConfig(raw: unknown): LinopressConfig {
         }
       } else if (edition["out"] === undefined) {
         fail(`${at}.out`, 'is required for target: "markdown"');
+      } else if (typeof edition["out"] === "string" && edition["out"].trim() !== "") {
+        const out = resolve(dir, edition["out"]);
+        const other = outs.find((o) => overlaps(o.out, out));
+        if (other) {
+          fail(
+            `${at}.out`,
+            `overlaps editions.${other.name}.out; each Markdown edition needs its own folder, or ` +
+              "they would delete each other's files",
+          );
+        }
+        outs.push({ name, out });
       }
     }
   }
@@ -179,7 +202,7 @@ export async function loadConfig(cwd: string, file?: string): Promise<LoadedConf
       throw new Error(`${candidate} must default-export defineConfig({ editions })`);
     }
     try {
-      return { config: validateConfig(mod.default), dir: dirname(candidate) };
+      return { config: validateConfig(mod.default, dirname(candidate)), dir: dirname(candidate) };
     } catch (error) {
       throw new Error(`${candidate}: ${(error as Error).message}`);
     }

@@ -74,6 +74,25 @@ describe("linopress plan", () => {
   });
 });
 
+describe("edition settings under flag overrides", () => {
+  it("keeps the configured flat layout when --team or --project moves the edition", async () => {
+    await writeFile(
+      join(cwd, "linopress.config.ts"),
+      'export default { editions: { e: { dir: "docs", target: "linear", team: "T", layout: "flat" } } };\n',
+    );
+    expect((await cli("plan e --team T2")).stdout).toContain("flat layout → team:T2");
+    expect((await cli("plan e --project P")).stdout).toContain("flat layout → project:P");
+  });
+
+  it("Linear keeps README.md as the root when the source has index.md", async () => {
+    await rm(join(cwd, "docs", "README.md"));
+    await writeFile(join(cwd, "docs", "index.md"), "# Home\n");
+    const { stdout } = await cli("plan --dir docs --team T");
+    expect(stdout).toMatch(/\+ create\s+API Reference\s+\(README\.md\)\s+under \(top level\)/);
+    expect(stdout).toMatch(/\(index\.md\)\s+under README\.md/);
+  });
+});
+
 describe("linopress push", () => {
   it("--dry-run only plans", async () => {
     const { code, stdout } = await cli("push --dir docs --team T --dry-run");
@@ -258,6 +277,20 @@ describe("markdown target", () => {
     expect(await read("site/client.md")).toContain("![Flow](_media/flow.png)");
   });
 
+  it("won't replace a file it didn't write without --force", async () => {
+    await mkdir(join(cwd, "site"));
+    await writeFile(join(cwd, "site", "README.md"), "hand-written");
+    expect((await cli("plan --dir docs --out site")).stdout).toContain("needs --force");
+    const refused = await cli("push --dir docs --out site");
+    expect(refused.code).toBe(2);
+    expect(refused.stderr).toContain("didn't write: README.md");
+    expect(await read("site/README.md")).toBe("hand-written");
+    await expect(read("site/client.md")).rejects.toThrow();
+
+    expect((await cli("push --dir docs --out site --force")).code).toBe(0);
+    expect(await read("site/README.md")).toContain("# API Reference");
+  });
+
   it("refuses an output folder that overlaps the source", async () => {
     const { code, stderr } = await cli("push --dir docs --out docs/site");
     expect(code).toBe(2);
@@ -322,6 +355,7 @@ describe("--all", () => {
     await config('a: { dir: "docs", target: "linear" }');
     expect((await cli("plan a --all")).stderr).toContain("not both");
     expect((await cli("plan --all --team T")).stderr).toContain("drop --team");
+    expect((await cli("plan --all --flat --title X")).stderr).toContain("drop --flat, --title");
   });
 
   it("asks for an edition or --all when there are several", async () => {
@@ -364,10 +398,30 @@ describe("example (built CLI config, real TypeDoc)", () => {
     expect(client).toContain("[`BillingClientOptions`](#billingclientoptions)");
     expect(client).not.toMatch(/rotateKey|RetryPolicy|withRetry/);
 
+    // --typedoc swaps the options file but keeps the edition's typedocOptions (excludeInternal).
+    stdout = "";
+    expect(await run(["print", "public", "--typedoc", "typedoc.json"], ctx)).toBe(0);
+    expect(stdout).toContain("BillingClient");
+    expect(stdout).not.toMatch(/rotateKey|RetryPolicy|withRetry/);
+
     stdout = "";
     expect(await run(["print", "internal"], ctx)).toBe(0);
     expect(stdout).toContain("rotateKey");
     expect(stdout).toContain("<!-- internal/retry.md");
     expect(stdout).not.toContain('<a id="');
+  });
+
+  it("resolves typedocOptions paths against the config file's folder", async () => {
+    await mkdir(join(cwd, "cfg"));
+    await writeFile(join(cwd, "cfg", "intro.md"), "Readme next to the config.\n");
+    await writeFile(
+      join(cwd, "cfg", "linopress.config.ts"),
+      `export default { editions: { m: { typedoc: ${JSON.stringify(join(example, "typedoc.json"))}, ` +
+        'typedocOptions: { readme: "./intro.md" }, target: "markdown", out: "out" } } };\n',
+    );
+    const { code, stdout, stderr } = await cli("print m --config cfg/linopress.config.ts");
+    expect(stderr).toBe("");
+    expect(code).toBe(0);
+    expect(stdout).toContain("Readme next to the config.");
   });
 });

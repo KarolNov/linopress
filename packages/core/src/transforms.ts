@@ -21,6 +21,16 @@ export const stripHtmlAnchors: MarkdownTransform = (markdown) =>
 export const unlinkInPageLinks: MarkdownTransform = (markdown) =>
   mapProse(markdown, (line) => line.replace(/(?<!!)\[([^\]]*)\]\(#[^)\s]*\)/g, "$1"));
 
+/**
+ * The clean-up `plan`, `apply` and `renderDoc` use when given no `transforms`: the Linear one, since
+ * those sync to a `DocumentTarget`. Pass `[]` for none.
+ * @deprecated Import `linearTransforms` from `@linopress/linear` (`linopress-cli/linear`).
+ */
+export const defaultTransforms: readonly MarkdownTransform[] = [
+  stripHtmlAnchors,
+  unlinkInPageLinks,
+];
+
 /** Runs `transforms` left to right. */
 export function applyTransforms(
   markdown: string,

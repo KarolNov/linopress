@@ -80,7 +80,9 @@ works too.
   their title as an H1 and a "generated, edit the source" comment on top. Embedded images are copied
   next to them. `push` writes changed files and deletes the files of removed pages. It lists what it
   wrote in `<out>/.linopress.json` and never touches anything else in the folder, so `out` can hold a
-  site's config and hand-written pages too.
+  site's config and hand-written pages too. If a page would land on a file it didn't write, `push`
+  stops and names it; `--force` replaces it (and from then on treats it as its own). Each Markdown
+  edition needs its own `out` folder.
 
 **Command names.** `push` publishes an edition to its target and `print` only prints, as before; we
 kept them over `print <edition>` for publishing because a command that writes to Linear shouldn't sound

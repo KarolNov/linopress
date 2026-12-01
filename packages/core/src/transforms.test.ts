@@ -123,9 +123,16 @@ describe("render pipeline", () => {
     expect(contentHash("| a |\n| -- |")).not.toBe(contentHash("| a |\n| ------ |"));
   });
 
-  it("applies none by default, and transforms compose", () => {
-    expect(renderDoc(node, { urlFor }).content).toContain('<a id="property-amount"></a>');
-    expect(renderDoc(node, { urlFor }).content).toContain("[BillingClient](#billingclient)");
+  it("defaults to Linear's clean-up, [] applies none, and transforms compose", () => {
+    expect(renderDoc(node, { urlFor }).content).toBe(
+      renderDoc(node, { urlFor, transforms: linear }).content,
+    );
+    expect(renderDoc(node, { urlFor, transforms: [] }).content).toContain(
+      '<a id="property-amount"></a>',
+    );
+    expect(renderDoc(node, { urlFor, transforms: [] }).content).toContain(
+      "[BillingClient](#billingclient)",
+    );
     expect(applyTransforms("[a](#b)", [...linear, (md) => md.toUpperCase()])).toBe("A");
   });
 });

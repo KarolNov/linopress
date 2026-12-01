@@ -15,7 +15,7 @@ export interface FileAction {
   readonly path: string;
   /**
    * `update` only: the file exists but Linopress didn't write it (it isn't in the record), so a
-   * hand-written file is about to be replaced.
+   * hand-written file would be replaced. `applyFiles` refuses this unless `force` is set.
    */
   readonly adopted?: boolean;
 }
@@ -166,7 +166,17 @@ export interface ApplyFilesOptions {
   readonly plan: FilePlan;
   /** The record the plan was made from (`OutputState.owned`). */
   readonly owned: readonly string[];
+  /**
+   * Replace files Linopress didn't write (`adopted` updates) and take them over. Without it,
+   * `applyFiles` throws before writing anything when the plan has any.
+   */
+  readonly force?: boolean;
   readonly onEvent?: (event: FileEvent) => void;
+}
+
+/** Paths of files the plan would replace although Linopress didn't write them. */
+export function adoptedPaths(p: FilePlan): string[] {
+  return p.actions.filter((a) => a.adopted).map((a) => a.path);
 }
 
 /**
@@ -177,6 +187,12 @@ export interface ApplyFilesOptions {
 export async function applyFiles(options: ApplyFilesOptions): Promise<void> {
   const { out, plan } = options;
   const byPath = new Map(options.files.map((f) => [f.path, f]));
+  const adopted = adoptedPaths(plan);
+  if (adopted.length > 0 && !options.force) {
+    throw new Error(
+      `Refusing to replace files Linopress didn't write: ${adopted.join(", ")} (pass force to replace them)`,
+    );
+  }
   await mkdir(out, { recursive: true });
   await writeRecord(out, [...options.owned, ...plan.owned]);
   for (const action of plan.actions) {
@@ -221,7 +237,9 @@ export function formatFilePlan(p: FilePlan, options: { readonly verbose?: boolea
   const shown = p.actions.filter((a) => options.verbose || a.kind !== "unchanged");
   if (shown.length > 0) lines.push("");
   for (const a of shown) {
-    const note = a.adopted ? "  (exists, not written by Linopress: will be replaced)" : "";
+    const note = a.adopted
+      ? "  (exists, not written by Linopress: push needs --force to replace it)"
+      : "";
     lines.push(`  ${SYMBOL[a.kind]} ${a.kind.padEnd(9)} ${a.path}${note}`);
   }
   return lines.join("\n");

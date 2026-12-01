@@ -29,6 +29,17 @@ describe("validateConfig", () => {
     expect(validateConfig(config)).toBe(config);
   });
 
+  it("gives every Markdown edition its own out folder", () => {
+    const md = (out: string) => ({ dir: "d", target: "markdown", out });
+    expect(problems({ editions: { a: md("docs/api"), b: md("./docs/api/") } })).toContain(
+      "editions.b.out: overlaps editions.a.out",
+    );
+    expect(problems({ editions: { a: md("docs"), b: md("docs/api") } })).toContain(
+      "editions.b.out: overlaps editions.a.out",
+    );
+    expect(problems({ editions: { a: md("docs/api"), b: md("docs/beta") } })).toBe("");
+  });
+
   it("needs a target, and out for Markdown", () => {
     expect(problems({ editions: { a: { dir: "d" } } })).toContain(
       'editions.a.target: must be "linear" or "markdown"',
