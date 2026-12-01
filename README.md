@@ -149,3 +149,7 @@ Tooling choices:
   and the CLI bundle need no build step for them. Only the published package is built. tsdown bundles
   the workspace code and rolls up `.d.ts`, which plain `tsc` can't do across packages.
 - **Vitest** with one root config. **Biome** for lint and format.
+
+## License
+
+[MIT](LICENSE)

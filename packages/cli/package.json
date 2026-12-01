@@ -2,6 +2,17 @@
   "name": "linopress-cli",
   "version": "0.1.0",
   "description": "Turn TypeScript doc comments into editions: a public Markdown docs site and an internal reference synced into Linear Documents.",
+  "license": "MIT",
+  "author": "Karol Novljaković",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KarolNov/linopress.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://github.com/KarolNov/linopress#readme",
+  "bugs": {
+    "url": "https://github.com/KarolNov/linopress/issues"
+  },
   "type": "module",
   "bin": {
     "linopress": "./bin/linopress.js"
@@ -31,7 +42,9 @@
   },
   "files": [
     "bin",
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "engines": {
     "node": ">=22.18"
@@ -39,12 +52,16 @@
   "keywords": [
     "typedoc",
     "linear",
+    "linear-app",
     "documentation",
+    "docs",
+    "api-reference",
     "markdown",
     "cli"
   ],
   "scripts": {
-    "build": "tsdown"
+    "build": "tsdown",
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE','LICENSE')\" && pnpm build"
   },
   "peerDependencies": {
     "typedoc": "^0.28.0",
@@ -66,5 +83,8 @@
     "tsdown": "0.23.7",
     "typedoc": "0.28.20",
     "typedoc-plugin-markdown": "4.14.1"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
