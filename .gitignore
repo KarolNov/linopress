@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.tsbuild/
+*.tsbuildinfo
+.env
+.env.*
+/.linopress-manifest.json
+coverage/

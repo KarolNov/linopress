@@ -1,0 +1,65 @@
+{
+  "name": "linopress-cli",
+  "version": "0.1.0",
+  "description": "Turn TypeScript doc comments into editions: a public Markdown docs site and an internal reference synced into Linear Documents.",
+  "type": "module",
+  "bin": {
+    "linopress": "./bin/linopress.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./config": {
+      "types": "./dist/config.d.ts",
+      "default": "./dist/config.js"
+    },
+    "./linear": {
+      "types": "./dist/linear.d.ts",
+      "default": "./dist/linear.js"
+    },
+    "./typedoc": {
+      "types": "./dist/typedoc.d.ts",
+      "default": "./dist/typedoc.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.18"
+  },
+  "keywords": [
+    "typedoc",
+    "linear",
+    "documentation",
+    "markdown",
+    "cli"
+  ],
+  "scripts": {
+    "build": "tsdown"
+  },
+  "peerDependencies": {
+    "typedoc": "^0.28.0",
+    "typedoc-plugin-markdown": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "typedoc": {
+      "optional": true
+    },
+    "typedoc-plugin-markdown": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@linopress/core": "workspace:*",
+    "@linopress/linear": "workspace:*",
+    "@linopress/typedoc": "workspace:*",
+    "tsdown": "0.23.7",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1"
+  }
+}

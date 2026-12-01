@@ -1,0 +1,13 @@
+{
+  "name": "@linopress/linear",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Linear Documents target for Linopress, over raw GraphQL.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linopress/core": "workspace:*"
+  }
+}
