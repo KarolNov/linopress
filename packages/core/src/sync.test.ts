@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { apply, PLACEHOLDER_CONTENT } from "./apply.ts";
+import { assetHash, collectAssets } from "./assets.ts";
 import { formatPlan } from "./format.ts";
 import { layoutPages } from "./layout.ts";
 import type { ManifestEntries } from "./manifest.ts";
@@ -250,6 +251,151 @@ describe("apply", () => {
     );
     target.calls.length = 0;
     await apply({ nodes, entries: first.entries, target, footer: () => "_sha bbb_" });
+    expect(target.calls).toEqual([]);
+  });
+});
+
+describe("images", () => {
+  const png = (text: string) => new TextEncoder().encode(text);
+  const imagePages = (pages: Page[] = basePages): Page[] => [
+    ...pages.filter((p) => p.path !== "client.md" && p.path !== "internal/retry.md"),
+    { path: "client.md", title: "client", content: "Flow:\n\n![Flow](_media/flow.png)\n" },
+    {
+      path: "internal/retry.md",
+      title: "internal/retry",
+      content: "![Same file](../_media/flow.png)\n\n```\n![in code](../_media/code.png)\n```\n",
+    },
+  ];
+
+  async function assetsFor(pages: Page[], files: Record<string, string>, entries = {}) {
+    const { assets } = await collectAssets(pages, async (p) =>
+      files[p] === undefined ? undefined : png(files[p]),
+    );
+    return { files: assets, entries };
+  }
+
+  async function syncImages(target: FakeTarget, pages: Page[], files: Record<string, string>) {
+    const first = await apply({
+      nodes: layout(pages),
+      entries: {},
+      target,
+      assets: await assetsFor(pages, files),
+    });
+    return first;
+  }
+
+  it("plans one upload per new file, and the docs that embed it as changes", async () => {
+    const pages = imagePages();
+    const { entries } = await sync(new FakeTarget(), pages, {});
+    const p = plan(layout(pages), entries, {
+      assets: await assetsFor(pages, { "_media/flow.png": "v1" }),
+    });
+    expect(p.uploads).toEqual(["_media/flow.png"]);
+    const changed = p.actions.filter((a) => a.kind === "update").map((a) => a.path);
+    expect(changed).toEqual(["client.md", "internal/retry.md"]);
+    expect(formatPlan(p)).toContain("Images to upload (1):\n  ↑ _media/flow.png");
+  });
+
+  it("uploads once, rewrites references, and uploads nothing on the second run", async () => {
+    const target = new FakeTarget();
+    const pages = imagePages();
+    const files = { "_media/flow.png": "v1" };
+    const first = await syncImages(target, pages, files);
+
+    expect(target.calls.filter((c) => c.op === "upload")).toEqual([
+      { op: "upload", path: "_media/flow.png", hash: assetHash(png("v1")) },
+    ]);
+    const url = first.assets["_media/flow.png"]?.url;
+    expect(url).toMatch(/^https:\/\/fake\.test\/upload\//);
+    const client = target.live().find((d) => d.title === "client");
+    expect(client?.content).toContain(`![Flow](${url})`);
+    const retry = target.live().find((d) => d.title === "internal/retry");
+    expect(retry?.content).toContain(`![Same file](${url})`);
+    expect(retry?.content).toContain("![in code](../_media/code.png)");
+    expect(first.events.filter((e) => e.kind === "uploaded")).toHaveLength(1);
+
+    const assets = await assetsFor(pages, files, first.assets);
+    expect(isEmptyPlan(plan(layout(pages), first.entries, { assets }))).toBe(true);
+    const calls = target.calls.length;
+    const second = await apply({ nodes: layout(pages), entries: first.entries, target, assets });
+    expect(target.calls.length).toBe(calls);
+    expect(second.assets).toEqual(first.assets);
+  });
+
+  it("a changed image is a content change for the pages embedding it", async () => {
+    const target = new FakeTarget();
+    const pages = imagePages();
+    const first = await syncImages(target, pages, { "_media/flow.png": "v1" });
+
+    const assets = await assetsFor(pages, { "_media/flow.png": "v2" }, first.assets);
+    const p = plan(layout(pages), first.entries, { assets });
+    expect(p.uploads).toEqual(["_media/flow.png"]);
+    expect(p.actions.filter((a) => a.kind === "update").map((a) => a.path)).toEqual([
+      "client.md",
+      "internal/retry.md",
+    ]);
+
+    const before = target.calls.length;
+    const second = await apply({ nodes: layout(pages), entries: first.entries, target, assets });
+    expect(target.calls.slice(before).map((c) => c.op)).toEqual(["upload", "update", "update"]);
+    expect(second.assets["_media/flow.png"]?.hash).toBe(assetHash(png("v2")));
+    expect(second.assets["_media/flow.png"]?.url).not.toBe(first.assets["_media/flow.png"]?.url);
+  });
+
+  it("reports missing images in the plan and leaves them as written", async () => {
+    const pages = imagePages();
+    const assets = await assetsFor(pages, {});
+    const p = plan(layout(pages), {}, { assets });
+    expect(p.uploads).toEqual([]);
+    expect(p.missingImages).toEqual({
+      "client.md": ["_media/flow.png"],
+      "internal/retry.md": ["_media/flow.png"],
+    });
+    expect(formatPlan(p)).toContain(
+      "Missing images and files (left as-is):\n  client.md → _media/flow.png\n  internal/retry.md → _media/flow.png",
+    );
+
+    const target = new FakeTarget();
+    await apply({ nodes: layout(pages), entries: {}, target, assets });
+    expect(target.live().find((d) => d.title === "client")?.content).toContain(
+      "![Flow](_media/flow.png)",
+    );
+  });
+
+  it("uploads identical files once and drops entries for images no longer embedded", async () => {
+    const target = new FakeTarget();
+    const pages: Page[] = [
+      { path: "a.md", title: "a", content: "![x](x.png) ![y](y.png)\n" },
+      { path: "b.md", title: "b", content: "![z](z.png)\n" },
+    ];
+    const first = await syncImages(target, pages, {
+      "x.png": "same",
+      "y.png": "same",
+      "z.png": "z",
+    });
+    expect(target.calls.filter((c) => c.op === "upload").map((c) => "path" in c && c.path)).toEqual(
+      ["x.png", "z.png"],
+    );
+    expect(first.assets["y.png"]?.url).toBe(first.assets["x.png"]?.url);
+
+    const next: Page[] = [pages[0] as Page];
+    const assets = await assetsFor(next, { "x.png": "same", "y.png": "same" }, first.assets);
+    const second = await apply({ nodes: layout(next), entries: first.entries, target, assets });
+    expect(Object.keys(second.assets)).toEqual(["x.png", "y.png"]);
+  });
+
+  it("fails before touching docs when the target can't upload", async () => {
+    const target = new FakeTarget();
+    const noUploads = Object.assign(target, { uploadAsset: undefined });
+    const pages = imagePages();
+    await expect(
+      apply({
+        nodes: layout(pages),
+        entries: {},
+        target: noUploads,
+        assets: await assetsFor(pages, { "_media/flow.png": "v1" }),
+      }),
+    ).rejects.toThrow("can't upload");
     expect(target.calls).toEqual([]);
   });
 });

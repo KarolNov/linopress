@@ -1,3 +1,4 @@
+import type { Asset } from "./assets.ts";
 import {
   type CreateDocInput,
   DocNotFoundError,
@@ -19,12 +20,15 @@ export interface FakeDoc {
 export type FakeCall =
   | { readonly op: "create"; readonly input: CreateDocInput }
   | { readonly op: "update"; readonly id: string; readonly input: UpdateDocInput }
-  | { readonly op: "archive"; readonly id: string };
+  | { readonly op: "archive"; readonly id: string }
+  | { readonly op: "upload"; readonly path: string; readonly hash: string };
 
 /** In-memory `DocumentTarget` for tests. Records every call. */
 export class FakeTarget implements DocumentTarget {
   readonly docs: Map<string, FakeDoc> = new Map();
   readonly calls: FakeCall[] = [];
+  /** Uploaded files by URL. */
+  readonly uploads: Map<string, Asset> = new Map();
   #next = 1;
 
   async create(input: CreateDocInput): Promise<RemoteDoc> {
@@ -51,6 +55,13 @@ export class FakeTarget implements DocumentTarget {
   async archive(id: string): Promise<void> {
     this.calls.push({ op: "archive", id });
     this.#get(id).archived = true;
+  }
+
+  async uploadAsset(asset: Asset): Promise<string> {
+    this.calls.push({ op: "upload", path: asset.path, hash: asset.hash });
+    const url = `https://fake.test/upload/${this.#next++}/${asset.path.split("/").pop()}`;
+    this.uploads.set(url, asset);
+    return url;
   }
 
   /** Live (non-archived) docs. */

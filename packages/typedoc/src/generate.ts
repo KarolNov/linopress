@@ -1,6 +1,7 @@
+import { realpathSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@linopress/core";
 import { readMarkdownPages } from "./pages.ts";
@@ -20,6 +21,42 @@ export interface GenerateResult {
 }
 
 const MARKDOWN_PLUGIN = "typedoc-plugin-markdown";
+
+/** The parts of typedoc-plugin-markdown's page event we read (`endPage`). */
+interface PageEventLike {
+  readonly url: string;
+  readonly model: unknown;
+  readonly project?: {
+    getSymbolIdFromReflection?(reflection: unknown): { readonly fileName?: string } | undefined;
+  };
+}
+
+/**
+ * Absolute, symlink-free path, so it compares with the repo root and the footer's display base
+ * (also resolved with `realpath`), e.g. under macOS's `/var` → `/private/var`.
+ */
+function canonical(file: string): string {
+  const abs = resolve(file);
+  try {
+    return realpathSync(abs);
+  } catch {
+    return abs;
+  }
+}
+
+/**
+ * Source files of a page's reflection. Uses the symbol TypeDoc converted it from, which is known
+ * even with `disableSources: true`; falls back to `reflection.sources` when that's recorded.
+ */
+function sourcesOf(event: PageEventLike): string[] {
+  const fromSymbol = event.project?.getSymbolIdFromReflection?.(event.model)?.fileName;
+  if (fromSymbol) return [canonical(fromSymbol)];
+  const sources = (event.model as { sources?: ReadonlyArray<{ fullFileName?: string }> } | null)
+    ?.sources;
+  return [
+    ...new Set((sources ?? []).flatMap((s) => (s.fullFileName ? [canonical(s.fullFileName)] : []))),
+  ];
+}
 
 /** Resolves a plugin from this package first, so it works even when it isn't hoisted. */
 function resolvePlugin(name: string): string {
@@ -83,12 +120,25 @@ export async function generateMarkdown(options: GenerateOptions): Promise<Genera
       },
       [new typedoc.TypeDocReader(), new typedoc.TSConfigReader()],
     );
+    // Page url → the source files it documents, for footers that link to the code.
+    const sources = new Map<string, string[]>();
+    (app.renderer as unknown as { on(e: string, f: (e: PageEventLike) => void): void }).on(
+      "endPage",
+      (event) => {
+        const files = sourcesOf(event);
+        if (files.length > 0) sources.set(event.url.split(sep).join("/"), files);
+      },
+    );
     const project = await app.convert();
     if (!project) throw new Error(`TypeDoc failed to convert the project (${options.options})`);
     await app.generateOutputs(project);
     if (app.logger.hasErrors()) throw new Error("TypeDoc reported errors, see above");
 
-    return { out, pages: await readMarkdownPages(out) };
+    const pages = (await readMarkdownPages(out)).map((page): Page => {
+      const files = sources.get(page.path);
+      return files ? { ...page, sources: files } : page;
+    });
+    return { out, pages };
   } catch (error) {
     if (tempOut) await rm(out, { recursive: true, force: true });
     throw error;

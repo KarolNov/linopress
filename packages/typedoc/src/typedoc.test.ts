@@ -1,7 +1,8 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { findImages } from "@linopress/core";
 import { afterAll, describe, expect, it } from "vitest";
 import { generateMarkdown } from "./generate.ts";
 import { readMarkdownPages, splitTitle } from "./pages.ts";
@@ -69,5 +70,33 @@ describe("generateMarkdown (example)", () => {
     ]);
     expect(pub.pages.map((p) => p.path)).not.toContain("internal/retry.md");
     expect(internal.pages.find((p) => p.path === "client.md")?.content).not.toMatch(/^# /);
+  });
+
+  it("records each module page's source file, even with disableSources", async () => {
+    const { out, pages } = await generateMarkdown({ options: options("internal") });
+    temps.push(out);
+    const src = fileURLToPath(new URL("../../../example/src/", import.meta.url));
+    const sources = Object.fromEntries(pages.map((p) => [p.path, p.sources]));
+    expect(sources).toEqual({
+      "README.md": undefined,
+      "acme-billing.md": [join(src, "index.ts")],
+      "client.md": [join(src, "client.ts")],
+      "internal/retry.md": [join(src, "internal", "retry.ts")],
+      "money.md": [join(src, "money.ts")],
+    });
+  });
+
+  it("copies images from doc comments to _media/, referenced relatively", async () => {
+    const { out, pages } = await generateMarkdown({ options: options("internal") });
+    temps.push(out);
+    const client = pages.find((p) => p.path === "client.md");
+    expect(findImages(client?.content ?? "", "client.md")).toEqual([
+      "_media/invoice-lifecycle.png",
+    ]);
+    const copied = await readFile(join(out, "_media", "invoice-lifecycle.png"));
+    const original = await readFile(
+      new URL("../../../example/media/invoice-lifecycle.png", import.meta.url),
+    );
+    expect(copied.equals(original)).toBe(true);
   });
 });

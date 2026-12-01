@@ -223,4 +223,68 @@ describe("LinearTarget", () => {
       },
     });
   });
+
+  describe("uploadAsset", () => {
+    const asset = {
+      path: "_media/flow.png",
+      hash: "h",
+      contentType: "image/png",
+      data: new TextEncoder().encode("png-bytes"),
+    };
+    const signed = {
+      data: {
+        fileUpload: {
+          success: true,
+          uploadFile: {
+            uploadUrl: "https://storage.test/signed?sig=1",
+            assetUrl: "https://uploads.linear.app/a/flow.png",
+            headers: [{ key: "x-goog-meta-id", value: "42" }],
+          },
+        },
+      },
+    };
+
+    function uploadFetch(putStatus: number) {
+      const calls: Array<{ url: string; init: RequestInit }> = [];
+      const impl = (async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return url === "https://storage.test/signed?sig=1"
+          ? new Response(putStatus === 200 ? "" : "denied", { status: putStatus })
+          : new Response(JSON.stringify(signed), { status: 200 });
+      }) as unknown as typeof fetch;
+      return { impl, calls };
+    }
+
+    it("requests a signed URL, PUTs the bytes with Linear's headers, returns the asset URL", async () => {
+      const f = uploadFetch(200);
+      const target = new LinearTarget({
+        container: { type: "team", id: "T" },
+        apiKey: "lin_api_x",
+        fetch: f.impl,
+      });
+      expect(await target.uploadAsset(asset)).toBe("https://uploads.linear.app/a/flow.png");
+
+      const [gql, put] = f.calls;
+      expect(JSON.parse(String(gql?.init.body)).variables).toEqual({
+        filename: "flow.png",
+        contentType: "image/png",
+        size: 9,
+      });
+      expect(put?.init.method).toBe("PUT");
+      expect(put?.init.body).toBe(asset.data);
+      expect(put?.init.headers).toMatchObject({
+        "Content-Type": "image/png",
+        "x-goog-meta-id": "42",
+      });
+    });
+
+    it("fails when the PUT is rejected", async () => {
+      const target = new LinearTarget({
+        container: { type: "team", id: "T" },
+        apiKey: "lin_api_x",
+        fetch: uploadFetch(403).impl,
+      });
+      await expect(target.uploadAsset(asset)).rejects.toThrow(/_media\/flow\.png.*HTTP 403/);
+    });
+  });
 });

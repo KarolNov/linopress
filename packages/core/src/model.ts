@@ -9,6 +9,8 @@ export interface Page {
   readonly title: string;
   /** Markdown body. Relative `.md` links are rewritten to document URLs at sync time. */
   readonly content: string;
+  /** Absolute paths of the source files the page documents (for TypeDoc: the module's file). */
+  readonly sources?: readonly string[];
 }
 
 /** Where documents live in the target. Linear accepts both teams and projects. */
@@ -29,6 +31,8 @@ export interface DocNode {
   readonly content: string;
   readonly parentPath: string | null;
   readonly sortOrder: number;
+  /** The page's source files, if the source knows them. Used by footers, never hashed. */
+  readonly sources?: readonly string[];
 }
 
 /** Stable string key for a container, used to scope the manifest. */

@@ -1,3 +1,4 @@
+import { type Asset, type AssetEntries, pendingAssetUrl, uploadedUrl } from "./assets.ts";
 import type { ManifestEntries } from "./manifest.ts";
 import type { DocNode } from "./model.ts";
 import { renderDoc } from "./render.ts";
@@ -40,10 +41,24 @@ export interface Plan {
   readonly counts: Readonly<Record<ActionKind, number>>;
   /** page path → edition-relative link targets that don't exist in this edition. */
   readonly unresolvedLinks: Readonly<Record<string, readonly string[]>>;
+  /** page path → local images it embeds that don't exist (left as written). */
+  readonly missingImages: Readonly<Record<string, readonly string[]>>;
+  /** Edition-relative paths of images to upload (new or changed bytes), one per distinct file. */
+  readonly uploads: readonly string[];
+}
+
+/** The images an edition embeds, and what was uploaded before. */
+export interface SyncAssets {
+  /** Images that exist, keyed by edition-relative path (see `collectAssets`). */
+  readonly files: ReadonlyMap<string, Asset>;
+  /** Uploaded assets from the manifest. */
+  readonly entries: AssetEntries;
 }
 
 export interface PlanOptions {
   readonly footer?: (node: DocNode) => string;
+  /** Images to resolve. When omitted, images are left as written and not reported. */
+  readonly assets?: SyncAssets;
   /** Markdown clean-up before link rewriting. Defaults to `defaultTransforms`. */
   readonly transforms?: readonly MarkdownTransform[];
 }
@@ -80,18 +95,29 @@ export function plan(
   const urlFor = (path: string): string | undefined =>
     byPath.has(path) ? (entries[path]?.url ?? pendingUrl(path)) : undefined;
 
+  const assets = options.assets;
+  const assetUrlFor = assets
+    ? (path: string): string | undefined => {
+        const asset = assets.files.get(path);
+        return asset && (uploadedUrl(assets.entries, asset) ?? pendingAssetUrl(asset));
+      }
+    : undefined;
+
   const creates: PlanAction[] = [];
   const changes: PlanAction[] = [];
   const unchanged: PlanAction[] = [];
   const unresolvedLinks: Record<string, readonly string[]> = {};
+  const missingImages: Record<string, readonly string[]> = {};
 
   for (const node of nodes) {
     const rendered = renderDoc(node, {
       urlFor,
+      ...(assetUrlFor && { assetUrlFor }),
       ...(options.footer && { footer: options.footer }),
       ...(options.transforms && { transforms: options.transforms }),
     });
     if (rendered.unresolvedLinks.length > 0) unresolvedLinks[node.path] = rendered.unresolvedLinks;
+    if (rendered.missingImages.length > 0) missingImages[node.path] = rendered.missingImages;
 
     const entry = entries[node.path];
     if (!entry) {
@@ -147,10 +173,23 @@ export function plan(
   };
   for (const a of actions) counts[a.kind]++;
 
-  return { actions, counts, unresolvedLinks };
+  return { actions, counts, unresolvedLinks, missingImages, uploads: pendingUploads(assets) };
+}
+
+/** Assets with no uploaded copy, one per distinct content hash. */
+export function pendingUploads(assets: SyncAssets | undefined): string[] {
+  if (!assets) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const asset of [...assets.files.values()].sort((a, b) => (a.path < b.path ? -1 : 1))) {
+    if (seen.has(asset.hash) || uploadedUrl(assets.entries, asset) !== undefined) continue;
+    seen.add(asset.hash);
+    out.push(asset.path);
+  }
+  return out;
 }
 
 /** True when applying the plan would change nothing. */
 export function isEmptyPlan(p: Plan): boolean {
-  return p.actions.every((a) => a.kind === "unchanged");
+  return p.uploads.length === 0 && p.actions.every((a) => a.kind === "unchanged");
 }

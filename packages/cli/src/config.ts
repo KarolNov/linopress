@@ -21,6 +21,13 @@ export interface LinopressConfig {
   readonly editions: Readonly<Record<string, EditionConfig>>;
   /** Manifest file (sync state). Defaults to `.linopress-manifest.json`. */
   readonly manifest?: string;
+  /**
+   * Repository that doc footers link to, at the synced commit: a web URL
+   * (`https://github.com/acme/billing`, `github.com/acme/billing`), an SSH remote, or GitHub
+   * shorthand (`acme/billing`). Defaults to the git `origin` remote. Without either, or when the
+   * commit isn't on a remote branch, footers name the files without links.
+   */
+  readonly repository?: string;
 }
 
 /** Identity helper that gives `linopress.config.ts` type checking. */

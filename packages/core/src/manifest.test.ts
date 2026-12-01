@@ -22,6 +22,18 @@ describe("manifest", () => {
     expect(parseManifest(serializeManifest(m))).toEqual(m);
   });
 
+  it("round-trips uploaded assets and reads manifests without them", () => {
+    const m = {
+      ...emptyManifest(),
+      assets: { "internal@team:T": { "_media/flow.png": { hash: "h", url: "https://u/flow" } } },
+    };
+    expect(parseManifest(serializeManifest(m))).toEqual(m);
+    expect(parseManifest('{"version":1,"containers":{}}').assets).toEqual({});
+    expect(() =>
+      parseManifest('{"version":1,"containers":{},"assets":{"k":{"a.png":{"hash":1}}}}'),
+    ).toThrow('Manifest asset "a.png"');
+  });
+
   it("reads the spike's unversioned format", () => {
     const m = parseManifest(
       JSON.stringify({ "team:T": { "client.md": { id: "1", url: "u", hash: "h" } } }),
