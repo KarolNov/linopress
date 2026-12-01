@@ -6,3 +6,6 @@ dist/
 .env.*
 /.linopress-manifest.json
 coverage/
+
+# Copied from the repo root by prepack
+packages/cli/LICENSE
