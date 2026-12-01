@@ -352,7 +352,7 @@ describe("images", () => {
       "internal/retry.md": ["_media/flow.png"],
     });
     expect(formatPlan(p)).toContain(
-      "Missing images (left as-is):\n  client.md → _media/flow.png\n  internal/retry.md → _media/flow.png",
+      "Missing images and files (left as-is):\n  client.md → _media/flow.png\n  internal/retry.md → _media/flow.png",
     );
 
     const target = new FakeTarget();

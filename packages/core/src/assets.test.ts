@@ -40,15 +40,35 @@ describe("findImages", () => {
     expect(findImages(md, "a.md")).toEqual(["real.png"]);
   });
 
-  it("ignores URLs, root-relative paths, paths outside the edition and plain links", () => {
+  it("ignores URLs, root-relative paths, paths outside the edition and links to pages", () => {
     const md = [
       "![remote](https://example.com/x.png)",
       "![data](data:image/png;base64,AAAA)",
       "![root](/abs.png)",
       "![outside](../../outside.png)",
-      "[not an image](./doc.png)",
+      "[a page](./doc.md) [a folder](./dir/) [remote](https://example.com/spec.pdf)",
     ].join("\n");
     expect(findImages(md, "a.md")).toEqual([]);
+  });
+
+  it("finds HTML images (src and srcset) and links to files", () => {
+    const md = [
+      '<img src="_media/flow.png" width="400"> <IMG alt=x SRC=\'./_media/b.png\'>',
+      '<img srcset="_media/s1.png 1x, _media/s2.png 2x, https://x.test/r.png 3x">',
+      'See [the spec](_media/spec.pdf) and `<img src="_media/code.png">`.',
+    ].join("\n");
+    expect(findImages(md, "a.md")).toEqual([
+      "_media/flow.png",
+      "_media/b.png",
+      "_media/s1.png",
+      "_media/s2.png",
+      "_media/spec.pdf",
+    ]);
+  });
+
+  it("allows brackets in alt text and balanced or escaped parens in the destination", () => {
+    const md = "![a [b] c](x.png) ![x](diagram_(v2).png) ![y](esc\\(1\\).png)";
+    expect(findImages(md, "p.md")).toEqual(["x.png", "diagram_(v2).png", "esc(1).png"]);
   });
 
   it("drops queries and fragments from the file path", () => {
@@ -92,6 +112,27 @@ describe("rewriteImages", () => {
   it("works inside a link (a clickable image)", () => {
     const { content } = rewriteImages("[![Flow](_media/flow.png)](./client.md)", "a.md", urlFor);
     expect(content).toBe("[![Flow](https://uploads.test/flow)](./client.md)");
+  });
+
+  it("rewrites HTML images and file links, keeping other attributes", () => {
+    const urls2: Record<string, string> = {
+      ...urls,
+      "_media/spec.pdf": "https://uploads.test/spec",
+    };
+    const md = [
+      '<img src="_media/flow.png" width="400">',
+      "<img srcset='_media/flow.png 1x, _media/gone.png 2x'>",
+      "[![Flow](_media/flow.png)](_media/spec.pdf) [page](./client.md)",
+    ].join("\n");
+    const { content, missing } = rewriteImages(md, "a.md", (p) => urls2[p]);
+    expect(content).toBe(
+      [
+        '<img src="https://uploads.test/flow" width="400">',
+        "<img srcset='https://uploads.test/flow 1x, _media/gone.png 2x'>",
+        "[![Flow](https://uploads.test/flow)](https://uploads.test/spec) [page](./client.md)",
+      ].join("\n"),
+    );
+    expect(missing).toEqual(["_media/gone.png"]);
   });
 });
 

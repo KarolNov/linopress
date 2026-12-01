@@ -1,3 +1,4 @@
+import { realpathSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -31,16 +32,29 @@ interface PageEventLike {
 }
 
 /**
+ * Absolute, symlink-free path, so it compares with the repo root and the footer's display base
+ * (also resolved with `realpath`), e.g. under macOS's `/var` → `/private/var`.
+ */
+function canonical(file: string): string {
+  const abs = resolve(file);
+  try {
+    return realpathSync(abs);
+  } catch {
+    return abs;
+  }
+}
+
+/**
  * Source files of a page's reflection. Uses the symbol TypeDoc converted it from, which is known
  * even with `disableSources: true`; falls back to `reflection.sources` when that's recorded.
  */
 function sourcesOf(event: PageEventLike): string[] {
   const fromSymbol = event.project?.getSymbolIdFromReflection?.(event.model)?.fileName;
-  if (fromSymbol) return [resolve(fromSymbol)];
+  if (fromSymbol) return [canonical(fromSymbol)];
   const sources = (event.model as { sources?: ReadonlyArray<{ fullFileName?: string }> } | null)
     ?.sources;
   return [
-    ...new Set((sources ?? []).flatMap((s) => (s.fullFileName ? [resolve(s.fullFileName)] : []))),
+    ...new Set((sources ?? []).flatMap((s) => (s.fullFileName ? [canonical(s.fullFileName)] : []))),
   ];
 }
 

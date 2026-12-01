@@ -48,13 +48,17 @@ export default defineConfig({
 linopress plan internal
 ```
 
-Optional top-level `repository` (`"https://github.com/acme/billing"` or `"acme/billing"`) sets where
-doc footers link to; it defaults to the git `origin` remote.
+Optional top-level `repository` (`"https://github.com/acme/billing"`, `"github.com/acme/billing"`
+or `"acme/billing"`) sets where doc footers link to; it defaults to the git `origin` remote. Set it
+when the remote uses an SSH host alias (`git@github-work:acme/billing`). Footers link to the code
+only when the commit is on a remote branch, so run `push` from a pushed commit (or CI); otherwise
+they name the files and the sha without links.
 
-**Images.** A relative image in a doc comment (`![Flow](../media/flow.png)`) is copied by TypeDoc
-to `_media/`. `push` uploads it to Linear's storage once and rewrites the reference; the manifest
-keeps each file's hash, so only new or changed images are uploaded. `plan` lists the uploads and
-warns about images that don't exist.
+**Images and files.** A relative image in a doc comment (`![Flow](../media/flow.png)` or
+`<img src="../media/flow.png">`) or a link to a file (`[spec](../media/spec.pdf)`) is copied by
+TypeDoc to `_media/`. `push` uploads it to Linear's storage once and rewrites the reference; the
+manifest keeps each file's hash, so only new or changed files are uploaded. `plan` lists the
+uploads and warns about files that don't exist.
 
 ## Repository layout
 

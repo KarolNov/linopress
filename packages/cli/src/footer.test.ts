@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makeFooter, repositoryWebUrl, sourceUrl } from "./footer.ts";
+import { commitUrl, makeFooter, repositoryWebUrl, sourceUrl } from "./footer.ts";
 
 const node = (sources?: string[]) => ({
   path: "client.md",
@@ -21,6 +21,9 @@ describe("repositoryWebUrl", () => {
     ["git@github.com:acme/billing.git", "https://github.com/acme/billing"],
     ["ssh://git@github.com/acme/billing.git", "https://github.com/acme/billing"],
     ["acme/billing", "https://github.com/acme/billing"],
+    ["github.com/acme/billing", "https://github.com/acme/billing"],
+    ["https://git.acme.dev:8443/acme/billing.git", "https://git.acme.dev:8443/acme/billing"],
+    ["ssh://git@git.acme.dev:2222/acme/billing.git", "https://git.acme.dev/acme/billing"],
   ])("%s → %s", (ref, url) => {
     expect(repositoryWebUrl(ref)).toBe(url);
   });
@@ -28,6 +31,9 @@ describe("repositoryWebUrl", () => {
   it("rejects what it doesn't recognize", () => {
     expect(repositoryWebUrl("not a repo")).toBeNull();
     expect(repositoryWebUrl("file:///srv/git/billing")).toBeNull();
+    expect(repositoryWebUrl("../billing")).toBeNull();
+    expect(repositoryWebUrl("./billing")).toBeNull();
+    expect(repositoryWebUrl("git@github-work:acme/billing.git")).toBeNull();
   });
 });
 
@@ -36,6 +42,20 @@ describe("sourceUrl", () => {
     expect(sourceUrl(repository, sha, "/repo/example/src/my client.ts")).toBe(
       `https://github.com/acme/billing/blob/${sha}/example/src/my%20client.ts`,
     );
+  });
+
+  it("uses each host's URL shape", () => {
+    const at = (url: string) => ({ url, root: "/repo" });
+    expect(sourceUrl(at("https://bitbucket.org/acme/billing"), sha, "/repo/a.ts")).toBe(
+      `https://bitbucket.org/acme/billing/src/${sha}/a.ts`,
+    );
+    expect(commitUrl(at("https://bitbucket.org/acme/billing"), sha)).toBe(
+      `https://bitbucket.org/acme/billing/commits/${sha}`,
+    );
+    expect(sourceUrl(at("https://gitlab.com/acme/billing"), sha, "/repo/a.ts")).toBe(
+      `https://gitlab.com/acme/billing/-/blob/${sha}/a.ts`,
+    );
+    expect(commitUrl(repository, sha)).toBe(`https://github.com/acme/billing/commit/${sha}`);
   });
 
   it("returns null for files outside the repo", () => {

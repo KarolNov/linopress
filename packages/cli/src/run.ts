@@ -202,16 +202,38 @@ function git(cwd: string, args: string[]): string | null {
 
 /**
  * The repository footers link to: `repository` from the config, else the `origin` remote (or the
- * only remote). `null` outside a git checkout or when the URL isn't recognized.
+ * only remote). `null` outside a git checkout, when the URL isn't recognized (with a warning), or
+ * when `sha` isn't on any remote-tracking branch, since the web host wouldn't have that commit.
  */
-function findRepository(cwd: string, configured: string | undefined): Repository | null {
+function findRepository(
+  cwd: string,
+  configured: string | undefined,
+  sha: string | null,
+  warn: (text: string) => void,
+): Repository | null {
   const root = git(cwd, ["rev-parse", "--show-toplevel"]);
-  if (!root) return null;
+  if (!root || !sha) return null;
   const remotes = git(cwd, ["remote"])?.split("\n") ?? [];
   const remote = remotes.includes("origin") ? "origin" : remotes.length === 1 ? remotes[0] : null;
   const ref = configured ?? (remote ? git(cwd, ["remote", "get-url", remote]) : null);
-  const url = ref ? repositoryWebUrl(ref) : null;
-  return url ? { url, root: realpathSync(root) } : null;
+  if (!ref) return null;
+  const url = repositoryWebUrl(ref);
+  if (!url) {
+    const from = configured !== undefined ? "`repository` in the config" : `remote "${remote}"`;
+    warn(
+      `linopress: footers won't link to the source: ${from} (${ref}) isn't a recognized ` +
+        "repository URL. Set `repository` to its web URL, e.g. https://github.com/acme/billing.\n",
+    );
+    return null;
+  }
+  if (!git(cwd, ["branch", "-r", "--contains", sha])) {
+    warn(
+      `linopress: footers won't link to the source: commit ${sha.slice(0, 7)} isn't on any ` +
+        "remote branch yet. Push it (or run from CI) to get links.\n",
+    );
+    return null;
+  }
+  return { url, root: realpathSync(root) };
 }
 
 /** Runs the CLI. Returns the process exit code. */
@@ -255,10 +277,11 @@ export async function run(argv: readonly string[], ctx: RunContext): Promise<num
     const r = resolveEdition(config, editionName, parsed.values, ctx.cwd);
     const { pages, source, assets } = await loadPages(r.edition, ctx.cwd);
     const nodes = layoutPages(pages, { mode: r.mode, rootTitle: r.title });
+    const sha = git(ctx.cwd, ["rev-parse", "HEAD"]);
     const footer = makeFooter({
       source,
-      sha: git(ctx.cwd, ["rev-parse", "HEAD"]),
-      repository: findRepository(ctx.cwd, config?.config.repository),
+      sha,
+      repository: findRepository(ctx.cwd, config?.config.repository, sha, ctx.stderr),
       displayBase: realpathSync(config?.dir ?? ctx.cwd),
     });
 

@@ -65,7 +65,7 @@ export function formatPlan(p: Plan, options: FormatPlanOptions = {}): string {
   }
   const missing = Object.entries(p.missingImages);
   if (missing.length > 0) {
-    lines.push("", "Missing images (left as-is):");
+    lines.push("", "Missing images and files (left as-is):");
     for (const [path, images] of missing) lines.push(`  ${path} → ${images.join(", ")}`);
   }
   return lines.join("\n");
