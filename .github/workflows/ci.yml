@@ -32,3 +32,5 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+      - name: Smoke-test the built CLI on the example
+        run: pnpm --filter linopress-example plan && pnpm --filter linopress-example plan:public

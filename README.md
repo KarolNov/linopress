@@ -5,10 +5,49 @@ reference synced into Linear Documents. `@internal` APIs appear only in the inte
 
 > Linopress is an independent open-source project. It is not made by or affiliated with Linear.
 
-Status: milestone 2 (core sync), landing as a stack of PRs. See [GLOSSARY.md](GLOSSARY.md) for the vocabulary and
-[docs/spike-findings.md](docs/spike-findings.md) for the validation findings this build is based on.
+```bash
+npx linopress-cli plan --typedoc typedoc.internal.json --team <teamId>   # what would change
+LINEAR_API_KEY=lin_api_… npx linopress-cli push --typedoc typedoc.internal.json --team <teamId>
+```
 
-## Repository layout (target)
+Status: milestone 2 (core sync). See [GLOSSARY.md](GLOSSARY.md) for the vocabulary and
+[docs/spike-findings.md](docs/spike-findings.md) for the validation findings this build is based on.
+For a working setup, see [example/](example).
+
+## Usage
+
+```
+linopress plan  [edition] [options]   Show what a sync would change (never writes)
+linopress push  [edition] [options]   Sync to Linear (--dry-run to only plan)
+linopress print [edition] [options]   Print the Markdown each doc would get
+```
+
+Options: `--typedoc <typedoc.json>` or `--dir <markdown dir>`, `--team <id>` or `--project <id>`,
+`--flat`, `--title <index title>`, `--manifest <file>`, `--config <file>`, `--dry-run`, `--verbose`.
+`push` reads `LINEAR_API_KEY` from the environment.
+
+Or configure editions once:
+
+```ts
+// linopress.config.ts
+import { defineConfig } from "linopress-cli/config";
+
+export default defineConfig({
+  editions: {
+    internal: {
+      typedoc: "typedoc.internal.json",
+      title: "API (internal)",
+      linear: { team: "<teamId>" },
+    },
+  },
+});
+```
+
+```bash
+linopress plan internal
+```
+
+## Repository layout
 
 ```
 packages/
@@ -44,6 +83,7 @@ pnpm build       # tsdown → packages/cli/dist
 pnpm test        # vitest, all packages
 pnpm lint        # biome (format + lint)
 pnpm typecheck   # tsc -b over project references
+pnpm --filter linopress-example plan   # run the built CLI on example/
 ```
 
 Tooling choices:

@@ -14,7 +14,8 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "linear:whoami": "node --env-file-if-exists=.env scripts/linear-whoami.mjs",
-    "linear:introspect": "node --env-file-if-exists=.env scripts/linear-introspect.mjs"
+    "linear:introspect": "node --env-file-if-exists=.env scripts/linear-introspect.mjs",
+    "linopress": "node packages/cli/bin/linopress.js"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
