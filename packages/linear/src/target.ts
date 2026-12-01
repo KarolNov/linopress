@@ -1,4 +1,5 @@
 import {
+  type Asset,
   type Container,
   type CreateDocInput,
   DocNotFoundError,
@@ -25,6 +26,12 @@ const UPDATE = `mutation LinopressUpdate($id: String!, $input: DocumentUpdateInp
 /** Linear's "delete" is its trash: the doc is archived, flagged `trashed`, and restorable from the UI. */
 const TRASH = `mutation LinopressTrash($id: String!) {
   documentDelete(id: $id) { success }
+}`;
+
+const UPLOAD = `mutation LinopressUpload($filename: String!, $contentType: String!, $size: Int!) {
+  fileUpload(filename: $filename, contentType: $contentType, size: $size) {
+    success uploadFile { uploadUrl assetUrl headers { key value } }
+  }
 }`;
 
 const READ = `query LinopressDoc($id: String!) {
@@ -79,9 +86,13 @@ const isGone = (doc: DocState | null | undefined) => !doc || !!doc.trashed || !!
 export class LinearTarget implements DocumentTarget {
   readonly container: Container;
   readonly #request: GraphQLRequest;
+  readonly #fetch: typeof fetch;
+  readonly #timeoutMs: number;
 
   constructor(options: LinearTargetOptions) {
     this.container = options.container;
+    this.#fetch = options.fetch ?? fetch;
+    this.#timeoutMs = options.timeoutMs ?? 30_000;
     if (options.request) {
       this.#request = options.request;
     } else if (options.apiKey) {
@@ -132,6 +143,46 @@ export class LinearTarget implements DocumentTarget {
       this.#request<{ documentDelete: { success: boolean } | null }>(TRASH, { id }),
     );
     if (!data.documentDelete?.success) throw new Error(`documentDelete failed for ${id}`);
+  }
+
+  /**
+   * Uploads a file to Linear's storage: `fileUpload` returns a signed URL, the bytes go there with
+   * a PUT, and docs reference the returned asset URL (visible to workspace members).
+   */
+  async uploadAsset(asset: Asset): Promise<string> {
+    const filename = asset.path.split("/").pop() || asset.path;
+    const data = await this.#request<{
+      fileUpload: {
+        success: boolean;
+        uploadFile: {
+          uploadUrl: string;
+          assetUrl: string;
+          headers: ReadonlyArray<{ key: string; value: string }>;
+        } | null;
+      } | null;
+    }>(UPLOAD, { filename, contentType: asset.contentType, size: asset.data.byteLength });
+    const file = data.fileUpload?.uploadFile;
+    if (!data.fileUpload?.success || !file)
+      throw new Error(`fileUpload failed for "${asset.path}"`);
+
+    const headers: Record<string, string> = {
+      "Content-Type": asset.contentType,
+      "Cache-Control": "public, max-age=31536000",
+    };
+    for (const { key, value } of file.headers) headers[key] = value;
+    const res = await this.#fetch(file.uploadUrl, {
+      method: "PUT",
+      headers,
+      body: asset.data,
+      signal: AbortSignal.timeout(this.#timeoutMs),
+    });
+    if (!res.ok) {
+      throw new LinearApiError(
+        `Uploading "${asset.path}" failed with HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`,
+        res.status,
+      );
+    }
+    return file.assetUrl;
   }
 
   /**

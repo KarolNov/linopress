@@ -1,6 +1,7 @@
+import { type AssetEntries, uploadedUrl } from "./assets.ts";
 import type { ManifestEntries, ManifestEntry } from "./manifest.ts";
 import type { DocNode } from "./model.ts";
-import { plan } from "./plan.ts";
+import { pendingUploads, plan, type SyncAssets } from "./plan.ts";
 import { renderDoc } from "./render.ts";
 import { DocNotFoundError, type DocumentTarget, type UpdateDocInput } from "./target.ts";
 import type { MarkdownTransform } from "./transforms.ts";
@@ -10,7 +11,7 @@ export const PLACEHOLDER_CONTENT = "_Generating…_";
 
 export type ApplyEvent =
   | {
-      readonly kind: "created" | "updated" | "moved" | "archived";
+      readonly kind: "created" | "updated" | "moved" | "archived" | "uploaded";
       readonly path: string;
       readonly url: string;
     }
@@ -25,6 +26,16 @@ export interface ApplyOptions {
   /** Markdown clean-up before link rewriting. Defaults to `defaultTransforms`. */
   readonly transforms?: readonly MarkdownTransform[];
   /**
+   * Images the docs embed, and the manifest's uploaded assets. New or changed files are uploaded
+   * through `target.uploadAsset`. When omitted, images are left as written.
+   */
+  readonly assets?: SyncAssets;
+  /**
+   * Called with the up-to-date asset entries after every upload, and once at the end when entries
+   * for images no longer embedded are dropped.
+   */
+  readonly onAssetEntriesChange?: (entries: AssetEntries) => Promise<void> | void;
+  /**
    * Called with the up-to-date entries after every successful mutation, so a run that stops
    * halfway can resume from what was saved. A doc can still be orphaned if the process dies
    * after the target created it but before this callback persisted the entry (or if this
@@ -36,12 +47,15 @@ export interface ApplyOptions {
 
 export interface ApplyResult {
   readonly entries: ManifestEntries;
+  /** Asset entries for exactly the images the docs embed (empty when `assets` was omitted). */
+  readonly assets: AssetEntries;
   readonly events: readonly ApplyEvent[];
 }
 
 /**
  * Syncs `nodes` into `target`.
  *
+ * 0. **Upload** images whose bytes weren't uploaded before, so a failed upload changes no doc.
  * 1. **Ensure:** create every missing doc (parents first) with a placeholder body, so every
  *    page has a URL.
  * 2. **Write:** render every doc with links rewritten to those URLs; update the ones whose
@@ -68,6 +82,31 @@ export async function apply(options: ApplyOptions): Promise<ApplyResult> {
   };
 
   const initial = plan(nodes, entries);
+
+  // Pass 0: upload new or changed images.
+  let assetEntries: AssetEntries = { ...options.assets?.entries };
+  if (options.assets) {
+    const { files } = options.assets;
+    for (const path of pendingUploads(options.assets)) {
+      const asset = files.get(path);
+      if (!asset) continue;
+      if (!target.uploadAsset) throw new Error(`Target can't upload assets (needed for "${path}")`);
+      const url = await target.uploadAsset(asset);
+      assetEntries[path] = { hash: asset.hash, url };
+      await emit({ kind: "uploaded", path, url }, false);
+      await options.onAssetEntriesChange?.({ ...assetEntries });
+    }
+    // Every embedded image now has an uploaded copy; point each path at it.
+    const resolved: AssetEntries = {};
+    for (const asset of files.values()) {
+      const url = uploadedUrl(assetEntries, asset);
+      if (url !== undefined) resolved[asset.path] = { hash: asset.hash, url };
+    }
+    assetEntries = resolved;
+  }
+  const assetUrlFor = options.assets
+    ? (path: string): string | undefined => assetEntries[path]?.url
+    : undefined;
 
   // Pass 1: ensure every doc exists.
   const created = new Set<string>();
@@ -101,6 +140,7 @@ export async function apply(options: ApplyOptions): Promise<ApplyResult> {
     if (!entry) throw new Error(`Doc for "${node.path}" was not created`);
     const rendered = renderDoc(node, {
       urlFor,
+      ...(assetUrlFor && { assetUrlFor }),
       ...(options.footer && { footer: options.footer }),
       ...(options.transforms && { transforms: options.transforms }),
     });
@@ -170,5 +210,6 @@ export async function apply(options: ApplyOptions): Promise<ApplyResult> {
     await emit({ kind: "archived", path: action.path, url: action.url }, true);
   }
 
-  return { entries, events };
+  if (options.assets) await options.onAssetEntriesChange?.({ ...assetEntries });
+  return { entries, events, assets: options.assets ? assetEntries : {} };
 }

@@ -107,6 +107,45 @@ describe("linopress push", () => {
   });
 });
 
+describe("images", () => {
+  beforeEach(async () => {
+    await mkdir(join(cwd, "docs", "_media"));
+    await writeFile(join(cwd, "docs", "_media", "flow.png"), "png-v1");
+    await writeFile(
+      join(cwd, "docs", "client.md"),
+      "# client\n\n![Flow](_media/flow.png)\n\n![Gone](_media/gone.png)\n",
+    );
+  });
+
+  it("plan lists uploads and warns about missing images", async () => {
+    const { stdout } = await cli("plan --dir docs --team T");
+    expect(stdout).toContain("Images to upload (1):\n  ↑ _media/flow.png");
+    expect(stdout).toContain("Missing images (left as-is):\n  client.md → _media/gone.png");
+  });
+
+  it("push uploads once, records the hash, and a second push uploads nothing", async () => {
+    const env = { LINEAR_API_KEY: "lin_api_test" };
+    expect((await cli("push --dir docs --team T", env)).code).toBe(0);
+    const uploads = () => target.calls.filter((c) => c.op === "upload");
+    expect(uploads()).toHaveLength(1);
+    const manifest = parseManifest(await readFile(join(cwd, ".linopress-manifest.json"), "utf8"));
+    const entry = manifest.assets["team:T"]?.["_media/flow.png"];
+    expect(entry?.url).toMatch(/^https:\/\/fake\.test\/upload\//);
+    expect(target.live().find((d) => d.title === "client")?.content).toContain(
+      `![Flow](${entry?.url})`,
+    );
+
+    expect((await cli("push --dir docs --team T", env)).stdout).toContain("Up to date.");
+    expect(uploads()).toHaveLength(1);
+
+    await writeFile(join(cwd, "docs", "_media", "flow.png"), "png-v2");
+    const plan = await cli("plan --dir docs --team T");
+    expect(plan.stdout).toContain("0 to create, 1 to update");
+    await cli("push --dir docs --team T", env);
+    expect(uploads()).toHaveLength(2);
+  });
+});
+
 describe("linopress print", () => {
   it("prints rendered docs with the H1 stripped and a footer", async () => {
     const { stdout } = await cli("print --dir docs");

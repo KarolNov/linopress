@@ -1,3 +1,5 @@
+import type { Asset } from "./assets.ts";
+
 /** Where a doc sits: under `parentId` (or top-level when `null`), at `sortOrder`. */
 export interface DocPosition {
   readonly parentId: string | null;
@@ -48,4 +50,9 @@ export interface DocumentTarget {
    * when the doc is already deleted or archived.
    */
   archive(id: string): Promise<void>;
+  /**
+   * Stores a file (an image a doc embeds) and returns the URL docs should reference.
+   * Optional: without it, `apply` fails when there is an image to upload.
+   */
+  uploadAsset?(asset: Asset): Promise<string>;
 }

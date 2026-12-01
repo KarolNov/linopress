@@ -20,7 +20,11 @@ export interface BillingClientOptions {
   retry?: RetryPolicy;
 }
 
-/** A created invoice. */
+/**
+ * A created invoice. Its `status` moves through this lifecycle:
+ *
+ * ![Invoice lifecycle: draft → open → paid or void](../media/invoice-lifecycle.png)
+ */
 export interface Invoice {
   id: string;
   customerId: string;

@@ -1,3 +1,5 @@
+import type { AssetEntries, AssetEntry } from "./assets.ts";
+
 /**
  * What Linopress knows about a doc it created: identity, last-synced position and content hash.
  */
@@ -18,10 +20,12 @@ export interface Manifest {
   readonly version: 1;
   /** Keyed by container key (`team:<id>` / `project:<id>`). */
   readonly containers: Record<string, ManifestEntries>;
+  /** Uploaded images, keyed like `containers`, then by edition-relative asset path. */
+  readonly assets: Record<string, AssetEntries>;
 }
 
 export function emptyManifest(): Manifest {
-  return { version: 1, containers: {} };
+  return { version: 1, containers: {}, assets: {} };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -43,6 +47,18 @@ function parseEntry(path: string, raw: unknown): ManifestEntry {
   };
 }
 
+function parseAssetEntries(raw: unknown): AssetEntries {
+  if (!isRecord(raw)) throw new Error("Manifest assets must be an object");
+  return Object.fromEntries(
+    Object.entries(raw).map(([path, e]): [string, AssetEntry] => {
+      if (!isRecord(e) || typeof e["hash"] !== "string" || typeof e["url"] !== "string") {
+        throw new Error(`Manifest asset "${path}" needs string "hash" and "url"`);
+      }
+      return [path, { hash: e["hash"], url: e["url"] }];
+    }),
+  );
+}
+
 function parseEntries(raw: unknown): ManifestEntries {
   if (!isRecord(raw)) throw new Error("Manifest container must be an object");
   return Object.fromEntries(Object.entries(raw).map(([path, e]) => [path, parseEntry(path, e)]));
@@ -60,10 +76,15 @@ export function parseManifest(json: string): Manifest {
     throw new Error(`Unsupported manifest version ${String(raw["version"])}`);
   }
   if (!isRecord(containers)) throw new Error('Manifest is missing "containers"');
+  const assets = raw["version"] === 1 ? (raw["assets"] ?? {}) : {};
+  if (!isRecord(assets)) throw new Error('Manifest "assets" must be an object');
   return {
     version: 1,
     containers: Object.fromEntries(
       Object.entries(containers).map(([key, entries]) => [key, parseEntries(entries)]),
+    ),
+    assets: Object.fromEntries(
+      Object.entries(assets).map(([key, entries]) => [key, parseAssetEntries(entries)]),
     ),
   };
 }

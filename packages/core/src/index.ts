@@ -5,6 +5,21 @@ export {
   apply,
   PLACEHOLDER_CONTENT,
 } from "./apply.ts";
+export {
+  type Asset,
+  type AssetEntries,
+  type AssetEntry,
+  assetHash,
+  type CollectedAssets,
+  collectAssets,
+  contentTypeFor,
+  findImages,
+  type ImageRewriteResult,
+  pendingAssetUrl,
+  type ReadAsset,
+  rewriteImages,
+  uploadedUrl,
+} from "./assets.ts";
 export { type FormatPlanOptions, formatPlan } from "./format.ts";
 export { contentHash, normalizeMarkdown } from "./hash.ts";
 export { type LayoutOptions, layoutPages } from "./layout.ts";
@@ -32,8 +47,10 @@ export {
   type Plan,
   type PlanAction,
   type PlanOptions,
+  pendingUploads,
   pendingUrl,
   plan,
+  type SyncAssets,
 } from "./plan.ts";
 export { mapProse } from "./prose.ts";
 export { type RenderedDoc, type RenderOptions, renderDoc } from "./render.ts";

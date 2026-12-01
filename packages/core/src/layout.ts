@@ -53,6 +53,7 @@ export function layoutPages(pages: readonly Page[], options: LayoutOptions): Doc
     content: index.content,
     parentPath: null,
     sortOrder: 0,
+    ...(index.sources && { sources: index.sources }),
   };
 
   return [
@@ -66,6 +67,7 @@ export function layoutPages(pages: readonly Page[], options: LayoutOptions): Doc
             content: page.content,
             parentPath: index.path,
             sortOrder,
+            ...(page.sources && { sources: page.sources }),
           }
         : {
             path: page.path,
@@ -73,6 +75,7 @@ export function layoutPages(pages: readonly Page[], options: LayoutOptions): Doc
             content: page.content,
             parentPath: null,
             sortOrder,
+            ...(page.sources && { sources: page.sources }),
           };
     }),
   ];

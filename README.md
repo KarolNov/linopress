@@ -10,7 +10,8 @@ npx linopress-cli plan --typedoc typedoc.internal.json --team <teamId>   # what 
 LINEAR_API_KEY=lin_api_… npx linopress-cli push --typedoc typedoc.internal.json --team <teamId>
 ```
 
-Status: milestone 2 (core sync). See [GLOSSARY.md](GLOSSARY.md) for the vocabulary and
+Status: milestone 3 (links and assets): images in doc comments are uploaded to Linear, and every
+doc's footer links to its source files on GitHub. See [GLOSSARY.md](GLOSSARY.md) for the vocabulary and
 [docs/spike-findings.md](docs/spike-findings.md) for the validation findings this build is based on.
 For a working setup, see [example/](example).
 
@@ -46,6 +47,14 @@ export default defineConfig({
 ```bash
 linopress plan internal
 ```
+
+Optional top-level `repository` (`"https://github.com/acme/billing"` or `"acme/billing"`) sets where
+doc footers link to; it defaults to the git `origin` remote.
+
+**Images.** A relative image in a doc comment (`![Flow](../media/flow.png)`) is copied by TypeDoc
+to `_media/`. `push` uploads it to Linear's storage once and rewrites the reference; the manifest
+keeps each file's hash, so only new or changed images are uploaded. `plan` lists the uploads and
+warns about images that don't exist.
 
 ## Repository layout
 

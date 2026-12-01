@@ -54,10 +54,19 @@ export function formatPlan(p: Plan, options: FormatPlanOptions = {}): string {
     const path = `(${a.path})`.padEnd(pathWidth);
     lines.push(`  ${SYMBOL[a.kind]} ${a.kind.padEnd(9)} ${title}  ${path}  ${detail(a)}`);
   }
+  if (p.uploads.length > 0) {
+    lines.push("", `Images to upload (${p.uploads.length}):`);
+    for (const path of p.uploads) lines.push(`  ↑ ${path}`);
+  }
   const unresolved = Object.entries(p.unresolvedLinks);
   if (unresolved.length > 0) {
     lines.push("", "Unresolved links (left as-is):");
     for (const [path, targets] of unresolved) lines.push(`  ${path} → ${targets.join(", ")}`);
+  }
+  const missing = Object.entries(p.missingImages);
+  if (missing.length > 0) {
+    lines.push("", "Missing images (left as-is):");
+    for (const [path, images] of missing) lines.push(`  ${path} → ${images.join(", ")}`);
   }
   return lines.join("\n");
 }
