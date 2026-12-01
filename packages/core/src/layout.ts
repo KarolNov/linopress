@@ -1,3 +1,4 @@
+import { posix } from "node:path";
 import type { DocNode, LayoutMode, Page } from "./model.ts";
 
 export interface LayoutOptions {
@@ -12,7 +13,14 @@ export interface LayoutOptions {
 
 /** Placeholder index body used when the source has no index page. */
 function synthesizeIndex(path: string, pages: readonly Page[]): Page {
-  const items = pages.map((p) => `- [${p.title}](${p.path})`).join("\n");
+  const dir = posix.dirname(path);
+  // Links resolve relative to the index's own directory, and must be URL-encoded to parse.
+  const href = (target: string) =>
+    encodeURI(posix.relative(dir, target)).replace(
+      /[()]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+  const items = pages.map((p) => `- [${p.title}](${href(p.path)})`).join("\n");
   return { path, title: "Index", content: items ? `${items}\n` : "_No pages._\n" };
 }
 

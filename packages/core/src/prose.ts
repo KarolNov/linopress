@@ -1,5 +1,8 @@
-const FENCE = /^\s{0,3}(`{3,}|~{3,})/;
-const INLINE_CODE = /(`+)(?:(?!\1)[\s\S])*?\1/g;
+// Blockquote markers and list-item markers/indentation that can sit in front of a fence.
+const CONTAINER = /^(?:[ \t]*>)*[ \t]*(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?/;
+const FENCE = /^(`{3,}|~{3,})(.*)$/;
+// A code span closes on a backtick run of exactly the opening run's length.
+const INLINE_CODE = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
 // Private-use code points can't appear in TypeDoc output and contain no Markdown syntax.
 const MASK_OPEN = "";
 const MASK_CLOSE = "";
@@ -15,12 +18,19 @@ export function mapProse(markdown: string, fn: (line: string) => string): string
   return markdown
     .split("\n")
     .map((line) => {
-      const opener = FENCE.exec(line)?.[1];
+      const match = FENCE.exec(line.replace(CONTAINER, ""));
+      const opener = match?.[1];
       if (fence !== null) {
-        if (opener && opener[0] === fence[0] && opener.length >= fence.length) fence = null;
+        // Only a bare fence (no info string) of the same kind and at least as long closes it.
+        const closes =
+          opener !== undefined &&
+          opener[0] === fence[0] &&
+          opener.length >= fence.length &&
+          (match?.[2] ?? "").trim() === "";
+        if (closes) fence = null;
         return line;
       }
-      if (opener) {
+      if (opener && !(opener[0] === "`" && (match?.[2] ?? "").includes("`"))) {
         fence = opener;
         return line;
       }

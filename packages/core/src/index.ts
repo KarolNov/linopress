@@ -37,12 +37,13 @@ export {
 } from "./plan.ts";
 export { mapProse } from "./prose.ts";
 export { type RenderedDoc, type RenderOptions, renderDoc } from "./render.ts";
-export type {
-  CreateDocInput,
-  DocPosition,
-  DocumentTarget,
-  RemoteDoc,
-  UpdateDocInput,
+export {
+  type CreateDocInput,
+  DocNotFoundError,
+  type DocPosition,
+  type DocumentTarget,
+  type RemoteDoc,
+  type UpdateDocInput,
 } from "./target.ts";
 export {
   applyTransforms,

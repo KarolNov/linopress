@@ -210,6 +210,37 @@ describe("apply", () => {
     expect(target.live()).toHaveLength(4);
   });
 
+  it("emits one event per new doc", async () => {
+    const { events } = await sync(new FakeTarget(), basePages, {});
+    expect(events.map((e) => e.kind)).toEqual(["created", "created", "created", "created"]);
+  });
+
+  it("re-creates docs archived outside Linopress and re-parents their children", async () => {
+    const target = new FakeTarget();
+    const { entries } = await sync(target, basePages, {});
+    const rootId = entries["README.md"]?.id ?? "";
+    await target.archive(rootId);
+    const next = basePages.map((p) =>
+      p.path === "README.md" ? { ...p, content: `${p.content}more\n` } : p,
+    );
+    const result = await sync(target, next, entries);
+    const newRoot = result.entries["README.md"]?.id;
+    expect(newRoot).not.toBe(rootId);
+    expect(target.live().filter((d) => d.parentId === newRoot)).toHaveLength(3);
+  });
+
+  it("treats archiving an already-archived doc as done", async () => {
+    const target = new FakeTarget();
+    const { entries } = await sync(target, basePages, {});
+    await target.archive(entries["money.md"]?.id ?? "");
+    const result = await sync(
+      target,
+      basePages.filter((p) => p.path !== "money.md"),
+      entries,
+    );
+    expect(result.entries["money.md"]).toBeUndefined();
+  });
+
   it("footer is appended but not hashed", async () => {
     const target = new FakeTarget();
     const nodes = layout(basePages);

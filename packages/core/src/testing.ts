@@ -1,4 +1,10 @@
-import type { CreateDocInput, DocumentTarget, RemoteDoc, UpdateDocInput } from "./target.ts";
+import {
+  type CreateDocInput,
+  DocNotFoundError,
+  type DocumentTarget,
+  type RemoteDoc,
+  type UpdateDocInput,
+} from "./target.ts";
 
 export interface FakeDoc {
   readonly id: string;
@@ -54,8 +60,8 @@ export class FakeTarget implements DocumentTarget {
 
   #get(id: string): FakeDoc {
     const doc = this.docs.get(id);
-    if (!doc) throw new Error(`No doc ${id}`);
-    if (doc.archived) throw new Error(`Doc ${id} is archived`);
+    if (!doc) throw new DocNotFoundError(id, `No doc ${id}`);
+    if (doc.archived) throw new DocNotFoundError(id, `Doc ${id} is archived`);
     return doc;
   }
 }

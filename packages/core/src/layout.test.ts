@@ -32,6 +32,17 @@ describe("layoutPages", () => {
     expect(root?.content).toBe("- [money](money.md)\n");
   });
 
+  it("synthesizes index links relative to a nested index path, URL-encoded", () => {
+    const [root] = layoutPages(
+      [
+        { path: "docs/client.md", title: "client", content: "c" },
+        { path: "my page (v2).md", title: "v2", content: "v" },
+      ],
+      { mode: "nested", rootTitle: "API", indexPath: "docs/index.md" },
+    );
+    expect(root?.content).toBe("- [client](client.md)\n- [v2](../my%20page%20%28v2%29.md)\n");
+  });
+
   it("rejects duplicate paths", () => {
     expect(() =>
       layoutPages([pages[0], pages[0]] as Page[], { mode: "flat", rootTitle: "A" }),

@@ -17,6 +17,22 @@ describe("mapProse", () => {
     expect(mapProse(md, (l) => l.replaceAll("a", "b"))).toBe("b `a` b\n```\na\n```\nb");
   });
 
+  it("skips fences inside blockquotes and list items", () => {
+    const md = "> ```md\n> [x](#a) a\n> ```\n- item\n\n    ```\n    a\n    ```\na";
+    expect(mapProse(md, (l) => l.replaceAll("a", "b"))).toBe(
+      "> ```md\n> [x](#a) a\n> ```\n- item\n\n    ```\n    a\n    ```\nb",
+    );
+  });
+
+  it("does not close a fence on a line with an info string", () => {
+    const md = "```\na\n```js\na\n```\na";
+    expect(mapProse(md, (l) => l.replaceAll("a", "b"))).toBe("```\na\n```js\na\n```\nb");
+  });
+
+  it("closes inline code only on a backtick run of the same length", () => {
+    expect(mapProse("x `a``b` a", (l) => l.replaceAll("a", "b"))).toBe("x `a``b` b");
+  });
+
   it("handles double-backtick spans containing backticks", () => {
     expect(mapProse("x ``a ` a`` x", (l) => l.replaceAll("a", "b"))).toBe("x ``a ` a`` x");
   });

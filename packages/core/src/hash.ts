@@ -1,16 +1,12 @@
 import { createHash } from "node:crypto";
 
 /**
- * Normalizes Markdown so that cosmetic differences (CRLF checkouts, trailing spaces,
- * trailing blank lines) don't count as content changes.
+ * Normalizes Markdown so that cosmetic differences (CRLF checkouts, trailing blank lines)
+ * don't count as content changes. Leading indentation and trailing spaces inside the document
+ * are kept: they can be meaningful (indented code, two-space hard line breaks).
  */
 export function normalizeMarkdown(markdown: string): string {
-  return `${markdown
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => line.trimEnd())
-    .join("\n")
-    .trim()}\n`;
+  return `${markdown.replace(/\r\n?/g, "\n").replace(/\s+$/, "")}\n`;
 }
 
 /**
