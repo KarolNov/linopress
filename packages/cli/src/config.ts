@@ -1,5 +1,5 @@
 import { access } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { LayoutMode } from "@linopress/core";
 
@@ -35,12 +35,18 @@ export const CONFIG_FILES: readonly string[] = [
   "linopress.config.mjs",
 ];
 
+export interface LoadedConfig {
+  readonly config: LinopressConfig;
+  /** Directory of the config file; relative paths in the config resolve against it. */
+  readonly dir: string;
+}
+
 /**
  * Loads `linopress.config.*` from `cwd` (or `file`). TypeScript configs are imported with
  * Node's built-in type stripping (Node ≥ 22.18), so they must use erasable syntax only.
  * Returns `null` when there is no config file.
  */
-export async function loadConfig(cwd: string, file?: string): Promise<LinopressConfig | null> {
+export async function loadConfig(cwd: string, file?: string): Promise<LoadedConfig | null> {
   const candidates = file ? [resolve(cwd, file)] : CONFIG_FILES.map((f) => resolve(cwd, f));
   for (const candidate of candidates) {
     try {
@@ -52,7 +58,7 @@ export async function loadConfig(cwd: string, file?: string): Promise<LinopressC
     const mod = (await import(pathToFileURL(candidate).href)) as { default?: LinopressConfig };
     if (!mod.default?.editions)
       throw new Error(`${candidate} must default-export defineConfig({ editions })`);
-    return mod.default;
+    return { config: mod.default, dir: dirname(candidate) };
   }
   return null;
 }

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import {
@@ -23,7 +23,7 @@ import {
 } from "@linopress/core";
 import { LinearTarget } from "@linopress/linear";
 import { generateMarkdown, readMarkdownPages } from "@linopress/typedoc";
-import { type EditionConfig, type LinopressConfig, loadConfig } from "./config.ts";
+import { type EditionConfig, type LoadedConfig, loadConfig } from "./config.ts";
 
 export const USAGE = `Usage: linopress <command> [edition] [options]
 
@@ -73,11 +73,14 @@ interface Resolved {
 }
 
 function resolveEdition(
-  config: LinopressConfig | null,
+  loaded: LoadedConfig | null,
   editionName: string | undefined,
   flags: Record<string, string | boolean | undefined>,
   cwd: string,
 ): Resolved {
+  const config = loaded?.config;
+  // Paths from flags are relative to cwd; paths from the config, to the config file.
+  const configDir = loaded?.dir ?? cwd;
   const names = Object.keys(config?.editions ?? {});
   const name = editionName ?? (names.length === 1 ? names[0] : undefined);
   if (editionName && !config?.editions[editionName]) {
@@ -90,13 +93,20 @@ function resolveEdition(
   const str = (k: string) => (typeof flags[k] === "string" ? (flags[k] as string) : undefined);
   const typedoc = str("typedoc");
   const dir = str("dir");
+  if (!name && names.length > 1 && !typedoc && !dir) {
+    throw new UsageError(`Pick an edition: ${names.join(", ")}`);
+  }
   // A source flag replaces the config's source entirely.
-  const { typedoc: _typedoc, dir: _dir, ...rest } = fromConfig;
+  const { typedoc: configTypedoc, dir: configDirSource, ...rest } = fromConfig;
   const edition: EditionConfig = typedoc
-    ? { ...rest, typedoc }
+    ? { ...rest, typedoc: resolve(cwd, typedoc) }
     : dir
-      ? { ...rest, dir }
-      : fromConfig;
+      ? { ...rest, dir: resolve(cwd, dir) }
+      : {
+          ...rest,
+          ...(configTypedoc && { typedoc: resolve(configDir, configTypedoc) }),
+          ...(configDirSource && { dir: resolve(configDir, configDirSource) }),
+        };
 
   const team = str("team");
   const project = str("project");
@@ -118,7 +128,9 @@ function resolveEdition(
     container,
     mode: flags["flat"] ? "flat" : (fromConfig.layout ?? "nested"),
     title: str("title") ?? fromConfig.title ?? "API Reference",
-    manifestPath: resolve(cwd, str("manifest") ?? config?.manifest ?? ".linopress-manifest.json"),
+    manifestPath: str("manifest")
+      ? resolve(cwd, str("manifest") as string)
+      : resolve(configDir, config?.manifest ?? ".linopress-manifest.json"),
   };
 }
 
@@ -128,7 +140,9 @@ async function loadPages(
 ): Promise<{ pages: Page[]; source: string }> {
   if (edition.typedoc) {
     const options = resolve(cwd, edition.typedoc);
-    const { pages } = await generateMarkdown({ options, overrides: { logLevel: "Warn" } });
+    const { out, pages } = await generateMarkdown({ options, overrides: { logLevel: "Warn" } });
+    // generateMarkdown wrote to a fresh temp dir; the pages are in memory now.
+    await rm(out, { recursive: true, force: true });
     return { pages, source: relative(cwd, options) };
   }
   if (edition.dir) {
@@ -144,8 +158,10 @@ async function readManifest(path: string): Promise<Manifest> {
   let json: string;
   try {
     json = await readFile(path, "utf8");
-  } catch {
-    return emptyManifest();
+  } catch (error) {
+    // Only a missing file means "nothing synced yet"; anything else would duplicate every doc.
+    if ((error as { code?: unknown }).code === "ENOENT") return emptyManifest();
+    throw error;
   }
   return parseManifest(json);
 }
@@ -224,9 +240,10 @@ export async function run(argv: readonly string[], ctx: RunContext): Promise<num
     }
 
     const manifest = await readManifest(r.manifestPath);
-    const key = r.container ? containerKey(r.container) : null;
+    // Scoped by edition, so two editions synced to the same container keep separate entries.
+    const key = r.container ? `${r.name ? `${r.name}@` : ""}${containerKey(r.container)}` : null;
     const entries = (key && manifest.containers[key]) || {};
-    const header = `${r.name ? `Edition "${r.name}": ` : ""}${pages.length} pages from ${source}, ${r.mode} layout → ${key ?? "no container"}`;
+    const header = `${r.name ? `Edition "${r.name}": ` : ""}${pages.length} pages from ${source}, ${r.mode} layout → ${r.container ? containerKey(r.container) : "no container"}`;
     const p = plan(nodes, entries, { footer });
 
     if (command === "plan" || parsed.values["dry-run"]) {
@@ -246,7 +263,12 @@ export async function run(argv: readonly string[], ctx: RunContext): Promise<num
     }
     const container = r.container;
     const target = ctx.createTarget?.(container, apiKey) ?? new LinearTarget({ container, apiKey });
-    const save = async (next: Manifest) => writeFile(r.manifestPath, serializeManifest(next));
+    // Write-then-rename, so a crash mid-write never leaves a truncated manifest.
+    const save = async (next: Manifest) => {
+      const tmp = `${r.manifestPath}.tmp`;
+      await writeFile(tmp, serializeManifest(next));
+      await rename(tmp, r.manifestPath);
+    };
     ctx.stdout(`${header}\n`);
     await apply({
       nodes,
@@ -266,7 +288,11 @@ export async function run(argv: readonly string[], ctx: RunContext): Promise<num
       ctx.stderr(`linopress: ${error.message}\n`);
       return 2;
     }
-    ctx.stderr(`linopress: ${(error as Error).message}\n`);
+    const { message, cause } = error as Error;
+    ctx.stderr(`linopress: ${message}\n`);
+    if (cause !== undefined) {
+      ctx.stderr(`  caused by: ${cause instanceof Error ? cause.message : String(cause)}\n`);
+    }
     return 1;
   }
 }
