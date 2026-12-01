@@ -8,7 +8,7 @@ export {
 export { type FormatPlanOptions, formatPlan } from "./format.ts";
 export { contentHash, normalizeMarkdown } from "./hash.ts";
 export { type LayoutOptions, layoutPages } from "./layout.ts";
-export { type RewriteResult, resolveLinkPath, rewriteLinks } from "./links.ts";
+export { type RewriteOptions, type RewriteResult, resolveLinkPath, rewriteLinks } from "./links.ts";
 export {
   emptyManifest,
   type Manifest,
@@ -35,6 +35,7 @@ export {
   pendingUrl,
   plan,
 } from "./plan.ts";
+export { mapProse } from "./prose.ts";
 export { type RenderedDoc, type RenderOptions, renderDoc } from "./render.ts";
 export type {
   CreateDocInput,
@@ -43,3 +44,10 @@ export type {
   RemoteDoc,
   UpdateDocInput,
 } from "./target.ts";
+export {
+  applyTransforms,
+  defaultTransforms,
+  type MarkdownTransform,
+  stripHtmlAnchors,
+  unlinkInPageLinks,
+} from "./transforms.ts";

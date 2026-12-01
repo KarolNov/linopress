@@ -27,10 +27,10 @@ describe("resolveLinkPath", () => {
 });
 
 describe("rewriteLinks", () => {
-  it("rewrites relative .md links and keeps anchors and titles", () => {
+  it("rewrites relative .md links, drops fragments and keeps titles", () => {
     const md = 'See [Money](money.md#money) and [retry](internal/retry.md "Retry docs").';
     expect(rewriteLinks(md, "client.md", urlFor).content).toBe(
-      'See [Money](https://linear.app/x/document/money#money) and [retry](https://linear.app/x/document/retry "Retry docs").',
+      'See [Money](https://linear.app/x/document/money) and [retry](https://linear.app/x/document/retry "Retry docs").',
     );
   });
 
@@ -75,7 +75,7 @@ describe("rewriteLinks", () => {
   it("handles TypeDoc-style links inside tables", () => {
     const md = "| [`Money`](money.md#money) | x |";
     expect(rewriteLinks(md, "client.md", urlFor).content).toBe(
-      "| [`Money`](https://linear.app/x/document/money#money) | x |",
+      "| [`Money`](https://linear.app/x/document/money) | x |",
     );
   });
 });

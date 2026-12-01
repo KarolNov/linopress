@@ -113,7 +113,7 @@ describe("apply", () => {
       ["money", 3],
     ]);
     const client = target.docs.get(entries["client.md"]?.id ?? "");
-    expect(client?.content).toBe(`Uses [Money](${entries["money.md"]?.url}#money).\n`);
+    expect(client?.content).toBe(`Uses [Money](${entries["money.md"]?.url}).\n`);
     expect(target.live().some((d) => d.content === PLACEHOLDER_CONTENT)).toBe(false);
   });
 

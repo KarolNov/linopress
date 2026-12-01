@@ -3,6 +3,7 @@ import type { DocNode } from "./model.ts";
 import { plan } from "./plan.ts";
 import { renderDoc } from "./render.ts";
 import type { DocumentTarget, UpdateDocInput } from "./target.ts";
+import type { MarkdownTransform } from "./transforms.ts";
 
 /** Body written in pass 1, replaced in pass 2 once every doc has a URL. */
 export const PLACEHOLDER_CONTENT = "_Generating…_";
@@ -21,6 +22,8 @@ export interface ApplyOptions {
   readonly entries: ManifestEntries;
   readonly target: DocumentTarget;
   readonly footer?: (node: DocNode) => string;
+  /** Markdown clean-up before link rewriting. Defaults to `defaultTransforms`. */
+  readonly transforms?: readonly MarkdownTransform[];
   /**
    * Called with the up-to-date entries after every successful mutation, so a crash halfway
    * never orphans docs the manifest doesn't know about.
@@ -87,7 +90,11 @@ export async function apply(options: ApplyOptions): Promise<ApplyResult> {
   for (const node of nodes) {
     const entry = entries[node.path];
     if (!entry) throw new Error(`Doc for "${node.path}" was not created`);
-    const rendered = renderDoc(node, { urlFor, ...(options.footer && { footer: options.footer }) });
+    const rendered = renderDoc(node, {
+      urlFor,
+      ...(options.footer && { footer: options.footer }),
+      ...(options.transforms && { transforms: options.transforms }),
+    });
 
     const contentChanged = entry.hash !== rendered.hash;
     const titleChanged = entry.title !== node.title;

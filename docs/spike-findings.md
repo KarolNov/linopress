@@ -56,9 +56,29 @@ nested under it. A read-back through the API confirmed `parentDocument`, `team` 
 
 ### Rendering
 
-Everything rendered well in Linear: tables (including the `<a id>` anchors TypeDoc puts inside them),
-H4–H6 headings, code blocks, GitHub alerts, mermaid, escaped generics, strikethrough, rules, and
-links rewritten to point at other docs. No Markdown post-processing is needed for v1.
+Checked on the live pages (rendered DOM in the browser + `document.content` read back over the API):
+
+| TypeDoc output                                 | In Linear                                                                                                   | Verdict                                                     |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `<a id="property-…"></a>` in table cells       | **Shown as literal text** (`<a id="property-apikey"></a> apiKey`), no anchor element                        | ❌ strip before push                                        |
+| `#billingclient` in-page anchor links          | Heading ids are Linear UUIDs, so `#slug` targets don't exist                                                | ❌ dead links: drop the anchor or link to the doc           |
+| Cross-doc links `…/document/api-money-…#money` | Open the right doc, but the `#money` fragment does nothing                                                  | ⚠️ drop the fragment                                        |
+| `**\`Internal\`**` badge                       | Kept as inline code `Internal`; the **bold is lost**                                                        | ⚠️ cosmetic, still visible                                  |
+| `> [!NOTE]`                                    | Proper callout block (💡 icon)                                                                              | ✅                                                          |
+| ` ```mermaid `                                 | Rendered as a diagram                                                                                       | ✅                                                          |
+| H4–H6                                          | Rendered as h4/h5/h6                                                                                        | ✅                                                          |
+| `` `Promise`\<`T`\> ``                         | Renders `Promise<T>`                                                                                        | ✅                                                          |
+| `~~pay()~~`, `***`                             | Strikethrough and dividers                                                                                  | ✅                                                          |
+| `\|` inside table cells (union types)          | **Renders correctly**, but the API read-back returns an unescaped `\|`, which breaks the table if re-parsed | ⚠️ never diff against `document.content`; hash what we send |
+| `\| ------ \|` separators                      | Normalized to `\| -- \|` on read-back                                                                       | ⚠️ same: read-back is not byte-equal                        |
+
+**So a Markdown transform step is needed for v1:** strip `<a id…></a>` and remove `#fragment` from links
+(or map them to Linear heading ids, which would need a second read). Also, Linear's stored Markdown
+is a lossy re-serialization. The manifest hash must be computed over the content we send, never over
+what Linear returns.
+
+Implemented in milestone 2 as `defaultTransforms` in `packages/core/src/transforms.ts`
+(`stripHtmlAnchors`, `unlinkInPageLinks`), with fragments dropped from rewritten links.
 
 ## Decisions for the real build
 
@@ -67,7 +87,7 @@ links rewritten to point at other docs. No Markdown post-processing is needed fo
 - **Containers:** both `teamId` and `projectId`. Team docs are the natural home for an API reference.
 - **Two passes:** create or resolve every doc first, then rewrite `.md` links to doc URLs.
   This worked as planned.
-- **Manifest + content hash:** a page is updated only when its content changes. The spike's
+- **Manifest + content hash:** a page is updated only when its content changes. Hash what we send, never Linear's read-back. The spike's
   `.linopress-manifest.json` format is a good starting point.
 - **Editions:** TypeDoc's `excludeInternal` plus `outputFileStrategy: "modules"` gives the public/internal split
   with no custom parsing.

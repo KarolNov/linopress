@@ -1,6 +1,7 @@
 import type { ManifestEntries } from "./manifest.ts";
 import type { DocNode } from "./model.ts";
 import { renderDoc } from "./render.ts";
+import type { MarkdownTransform } from "./transforms.ts";
 
 export type Change = "content" | "title" | "parent" | "order";
 
@@ -43,6 +44,8 @@ export interface Plan {
 
 export interface PlanOptions {
   readonly footer?: (node: DocNode) => string;
+  /** Markdown clean-up before link rewriting. Defaults to `defaultTransforms`. */
+  readonly transforms?: readonly MarkdownTransform[];
 }
 
 /** URL used in dry runs for docs that don't exist yet. */
@@ -83,7 +86,11 @@ export function plan(
   const unresolvedLinks: Record<string, readonly string[]> = {};
 
   for (const node of nodes) {
-    const rendered = renderDoc(node, { urlFor, ...(options.footer && { footer: options.footer }) });
+    const rendered = renderDoc(node, {
+      urlFor,
+      ...(options.footer && { footer: options.footer }),
+      ...(options.transforms && { transforms: options.transforms }),
+    });
     if (rendered.unresolvedLinks.length > 0) unresolvedLinks[node.path] = rendered.unresolvedLinks;
 
     const entry = entries[node.path];
