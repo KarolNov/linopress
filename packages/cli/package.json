@@ -4,7 +4,7 @@
   "description": "Turn TypeScript doc comments into editions: a public Markdown docs site and an internal reference synced into Linear Documents.",
   "type": "module",
   "bin": {
-    "linopress": "./dist/cli.js"
+    "linopress": "./bin/linopress.js"
   },
   "exports": {
     ".": {
@@ -26,6 +26,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "bin",
     "dist"
   ],
   "engines": {

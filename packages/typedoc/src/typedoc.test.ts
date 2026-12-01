@@ -41,9 +41,9 @@ describe("readMarkdownPages", () => {
   });
 });
 
-describe("generateMarkdown (spike example-lib)", () => {
+describe("generateMarkdown (example)", () => {
   const options = (edition: string) =>
-    fileURLToPath(new URL(`../../../spike/example-lib/typedoc.${edition}.json`, import.meta.url));
+    fileURLToPath(new URL(`../../../example/typedoc.${edition}.json`, import.meta.url));
 
   it("produces one page per module, with @internal only in the internal edition", async () => {
     const internal = await generateMarkdown({ options: options("internal") });

@@ -1,5 +1,5 @@
-import { type Money } from "./money.js";
-import { withRetry, type RetryPolicy } from "./internal/retry.js";
+import { type RetryPolicy, withRetry } from "./internal/retry.js";
+import type { Money } from "./money.js";
 
 /**
  * HTTP client for the Acme Billing API.
@@ -56,7 +56,12 @@ export class BillingClient {
    * @throws {@link BillingError} when the customer does not exist.
    */
   async createInvoice(customerId: string, total: Money): Promise<Invoice> {
-    return withRetry(this.#options.retry, async () => ({ id: "inv_1", customerId, total, status: "draft" }));
+    return withRetry(this.#options.retry, async () => ({
+      id: "inv_1",
+      customerId,
+      total,
+      status: "draft",
+    }));
   }
 
   /**

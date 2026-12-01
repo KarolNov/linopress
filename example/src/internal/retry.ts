@@ -29,7 +29,10 @@ export interface RetryPolicy {
  *
  * @internal
  */
-export async function withRetry<T>(policy: RetryPolicy | undefined, fn: () => Promise<T>): Promise<T> {
+export async function withRetry<T>(
+  policy: RetryPolicy | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
   const attempts = policy?.attempts ?? 1;
   let lastError: unknown;
   for (let i = 0; i < attempts; i++) {

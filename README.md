@@ -11,7 +11,8 @@ LINEAR_API_KEY=lin_api_… npx linopress-cli push --typedoc typedoc.internal.jso
 ```
 
 Status: milestone 2 (core sync). See [GLOSSARY.md](GLOSSARY.md) for the vocabulary and
-[spike/README.md](spike/README.md) for the validation findings this build is based on.
+[docs/spike-findings.md](docs/spike-findings.md) for the validation findings this build is based on.
+For a working setup, see [example/](example).
 
 ## Usage
 
@@ -55,7 +56,9 @@ packages/
   linear/    @linopress/linear   Linear target over raw GraphQL
   typedoc/   @linopress/typedoc  TypeDoc source: runs TypeDoc, reads Markdown as pages
   cli/       linopress-cli       the published package: bin `linopress` + subpath exports
-spike/                           milestone 1 validation (reference only; not a workspace package)
+example/                         Acme Billing: example usage (linopress.config.ts) and test fixture
+scripts/                         dev tools: linear:whoami (teams/projects), linear:introspect (live schema)
+docs/spike-findings.md           milestone 1 validation findings
 ```
 
 Dependencies point one way: `cli → linear, typedoc → core`.
@@ -80,7 +83,7 @@ pnpm build       # tsdown → packages/cli/dist
 pnpm test        # vitest, all packages
 pnpm lint        # biome (format + lint)
 pnpm typecheck   # tsc -b over project references
-pnpm linopress plan --typedoc spike/example-lib/typedoc.internal.json --team demo
+pnpm --filter linopress-example plan   # run the built CLI on example/
 ```
 
 Tooling choices:

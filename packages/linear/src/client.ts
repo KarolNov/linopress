@@ -30,7 +30,7 @@ export type GraphQLRequest = <T>(query: string, variables?: Record<string, unkno
 /**
  * Minimal Linear GraphQL client. We don't use `@linear/sdk` for document mutations because its
  * published schema lacks `parentDocumentId`, `subDocumentSortOrder` and `teamId`, which the live
- * API accepts (see spike/README.md, "Live API introspection").
+ * API accepts (see docs/spike-findings.md, "Live API introspection").
  */
 export function createGraphQLClient(options: GraphQLClientOptions): GraphQLRequest {
   const doFetch = options.fetch ?? fetch;

@@ -3,7 +3,7 @@
   "entryPoints": ["./src/index.ts", "./src/money.ts", "./src/client.ts", "./src/internal/retry.ts"],
   "tsconfig": "./tsconfig.json",
   "plugin": ["typedoc-plugin-markdown"],
-  "out": "../out/internal",
+  "out": "./out/internal",
   "excludeInternal": false,
   "outputFileStrategy": "modules",
   "readme": "none",

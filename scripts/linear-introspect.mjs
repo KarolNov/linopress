@@ -1,5 +1,5 @@
 // Step 0: what does the LIVE API accept for documents? Compare with published schema.graphql.
-import { gql } from "./linear.mjs";
+import { gql } from "./linear-gql.mjs";
 
 const typeQuery = `query($name: String!) {
   __type(name: $name) {
@@ -9,12 +9,32 @@ const typeQuery = `query($name: String!) {
   }
 }`;
 
-const typeName = (t) => t?.name ?? (t?.ofType ? `${t.kind === "NON_NULL" ? "" : t.kind + " "}${typeName(t.ofType)}${t.kind === "NON_NULL" ? "!" : ""}` : "?");
-const WATCH = ["parentDocumentId", "parentDocument", "teamId", "team", "initiativeId", "projectId", "issueId", "releaseId", "personalUserId", "sortOrder", "content", "contentState"];
+const typeName = (t) =>
+  t?.name ??
+  (t?.ofType
+    ? `${t.kind === "NON_NULL" ? "" : t.kind + " "}${typeName(t.ofType)}${t.kind === "NON_NULL" ? "!" : ""}`
+    : "?");
+const WATCH = [
+  "parentDocumentId",
+  "parentDocument",
+  "teamId",
+  "team",
+  "initiativeId",
+  "projectId",
+  "issueId",
+  "releaseId",
+  "personalUserId",
+  "sortOrder",
+  "content",
+  "contentState",
+];
 
 for (const name of ["DocumentCreateInput", "DocumentUpdateInput", "DocumentFilter", "Document"]) {
   const { __type: t } = await gql(typeQuery, { name });
-  if (!t) { console.log(`\n## ${name}: NOT FOUND`); continue; }
+  if (!t) {
+    console.log(`\n## ${name}: NOT FOUND`);
+    continue;
+  }
   const fields = t.inputFields ?? t.fields ?? [];
   console.log(`\n## ${name} (${fields.length} fields)`);
   for (const f of fields) {
@@ -34,6 +54,11 @@ const has = async (type, field) => {
   return (__type?.inputFields ?? []).some((f) => f.name === field);
 };
 console.log("\n## Verdict");
-for (const [type, field] of [["DocumentCreateInput", "parentDocumentId"], ["DocumentUpdateInput", "parentDocumentId"], ["DocumentCreateInput", "teamId"], ["DocumentCreateInput", "initiativeId"]]) {
+for (const [type, field] of [
+  ["DocumentCreateInput", "parentDocumentId"],
+  ["DocumentUpdateInput", "parentDocumentId"],
+  ["DocumentCreateInput", "teamId"],
+  ["DocumentCreateInput", "initiativeId"],
+]) {
   console.log(`  ${type}.${field}: ${(await has(type, field)) ? "PRESENT" : "absent"}`);
 }
