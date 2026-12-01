@@ -4,9 +4,12 @@ import { gql } from "./linear-gql.mjs";
 const typeQuery = `query($name: String!) {
   __type(name: $name) {
     name kind
-    inputFields { name description type { name kind ofType { name kind } } }
-    fields { name description args { name } type { name kind ofType { name kind } } }
+    inputFields { name description type { ...TypeRef } }
+    fields { name description args { name } type { ...TypeRef } }
   }
+}
+fragment TypeRef on __Type {
+  name kind ofType { name kind ofType { name kind ofType { name kind ofType { name kind } } } }
 }`;
 
 const typeName = (t) =>
@@ -25,6 +28,7 @@ const WATCH = [
   "releaseId",
   "personalUserId",
   "sortOrder",
+  "subDocumentSortOrder",
   "content",
   "contentState",
 ];
@@ -58,6 +62,9 @@ for (const [type, field] of [
   ["DocumentCreateInput", "parentDocumentId"],
   ["DocumentUpdateInput", "parentDocumentId"],
   ["DocumentCreateInput", "teamId"],
+  ["DocumentCreateInput", "projectId"],
+  ["DocumentCreateInput", "subDocumentSortOrder"],
+  ["DocumentUpdateInput", "subDocumentSortOrder"],
   ["DocumentCreateInput", "initiativeId"],
 ]) {
   console.log(`  ${type}.${field}: ${(await has(type, field)) ? "PRESENT" : "absent"}`);

@@ -14,11 +14,20 @@ export async function gql(query, variables = {}) {
     headers: { "Content-Type": "application/json", Authorization: key },
     body: JSON.stringify({ query, variables }),
   });
-  const body = await res.json();
+  const text = await res.text();
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    throw new Error(`Linear API ${res.status} ${res.statusText}: ${text.slice(0, 200)}`);
+  }
   if (body.errors?.length) {
     const err = new Error(body.errors.map((e) => e.message).join("\n"));
     err.graphQLErrors = body.errors;
     throw err;
+  }
+  if (!res.ok || !body.data) {
+    throw new Error(`Linear API ${res.status} ${res.statusText}: ${text.slice(0, 200)}`);
   }
   return body.data;
 }

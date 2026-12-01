@@ -4,5 +4,5 @@ dist/
 *.tsbuildinfo
 .env
 .env.*
-.linopress-manifest.json
+/.linopress-manifest.json
 coverage/

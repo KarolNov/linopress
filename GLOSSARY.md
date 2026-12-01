@@ -24,5 +24,4 @@ The words Linopress code and docs use, and what they mean here.
 
 **Plan**: The dry-run diff between doc nodes and the manifest: `create`, `update` (content or title), `move` (parent or sort order only), `archive`, `unchanged`. `linopress plan` prints it.
 
-**Apply** (`linopress push`)
-: Executes a sync in passes: (1) create missing docs with a placeholder so every page has a URL; (2) rewrite relative `.md` links to doc URLs and update what changed; (3) archive docs whose pages are gone. Archive means Linear's trash (recoverable); Linopress never hard-deletes.
+**Apply** (`linopress push`): Executes a sync in passes: (1) create missing docs with a placeholder so every page has a URL; (2) rewrite relative `.md` links to doc URLs and update what changed; (3) archive docs whose pages are gone. Archive means Linear's trash (recoverable); Linopress never hard-deletes.
