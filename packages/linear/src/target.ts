@@ -1,12 +1,18 @@
-import type {
-  Container,
-  CreateDocInput,
-  DocPosition,
-  DocumentTarget,
-  RemoteDoc,
-  UpdateDocInput,
+import {
+  type Container,
+  type CreateDocInput,
+  DocNotFoundError,
+  type DocPosition,
+  type DocumentTarget,
+  type RemoteDoc,
+  type UpdateDocInput,
 } from "@linopress/core";
-import { createGraphQLClient, type GraphQLClientOptions, type GraphQLRequest } from "./client.ts";
+import {
+  createGraphQLClient,
+  type GraphQLClientOptions,
+  type GraphQLRequest,
+  LinearApiError,
+} from "./client.ts";
 
 const CREATE = `mutation LinopressCreate($input: DocumentCreateInput!) {
   documentCreate(input: $input) { success document { id url } }
@@ -35,6 +41,18 @@ function positionFields(position: DocPosition): Record<string, unknown> {
         subDocumentSortOrder: position.sortOrder,
         sortOrder: position.sortOrder,
       };
+}
+
+const NOT_FOUND = /entity not found|could not find|not[ _-]?found/i;
+
+/** True when Linear rejected a request because the document no longer exists. */
+function isNotFound(error: unknown): boolean {
+  return (
+    error instanceof LinearApiError &&
+    error.errors.some(
+      (e) => NOT_FOUND.test(e.message) || NOT_FOUND.test(String(e.extensions?.["code"] ?? "")),
+    )
+  );
 }
 
 /** Linear Documents as a Linopress target, scoped to one team or project. */
@@ -89,11 +107,15 @@ export class LinearTarget implements DocumentTarget {
     await this.#mutateUpdate(id, { trashed: true });
   }
 
+  /** Throws `DocNotFoundError` when the doc no longer exists (deleted, or purged from trash). */
   async #mutateUpdate(id: string, input: Record<string, unknown>): Promise<void> {
-    const data = await this.#request<{ documentUpdate: { success: boolean } }>(UPDATE, {
-      id,
-      input,
-    });
+    let data: { documentUpdate: { success: boolean } };
+    try {
+      data = await this.#request<{ documentUpdate: { success: boolean } }>(UPDATE, { id, input });
+    } catch (error) {
+      if (isNotFound(error)) throw new DocNotFoundError(id);
+      throw error;
+    }
     if (!data.documentUpdate.success) throw new Error(`documentUpdate failed for ${id}`);
   }
 }
