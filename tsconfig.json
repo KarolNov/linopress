@@ -1,12 +1,4 @@
 {
-  "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "composite": false,
-    "declaration": false,
-    "declarationMap": false,
-    "emitDeclarationOnly": false,
-    "isolatedDeclarations": false,
-    "noEmit": true
-  },
-  "include": ["vitest.config.ts"]
+  "files": [],
+  "references": [{ "path": "packages/core" }]
 }
