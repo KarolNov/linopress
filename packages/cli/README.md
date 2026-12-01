@@ -28,7 +28,8 @@ npm install --save-dev linopress-cli typedoc typedoc-plugin-markdown
 1. Add a `typedoc.json` for your entry points (see TypeDoc's
    [options](https://typedoc.org/documents/Options.html)), with
    `"plugin": ["typedoc-plugin-markdown"]`.
-2. Describe your editions in `linopress.config.ts`:
+2. Describe your editions in `linopress.config.ts` (name it `linopress.config.mts` if your
+   `package.json` doesn't set `"type": "module"`):
 
    ```ts
    import { defineConfig } from "linopress-cli/config";
