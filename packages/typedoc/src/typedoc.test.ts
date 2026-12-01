@@ -21,6 +21,15 @@ describe("splitTitle", () => {
     expect(splitTitle("# Promise\\<T\\>\nx")).toEqual({ title: "Promise<T>", content: "x" });
   });
 
+  it("keeps a trailing # that is part of the title, strips a closing sequence", () => {
+    expect(splitTitle("# C#\n\nbody")).toEqual({ title: "C#", content: "body" });
+    expect(splitTitle("# Title ##\nbody")).toEqual({ title: "Title", content: "body" });
+  });
+
+  it("splits an H1 at end of file", () => {
+    expect(splitTitle("# Overview")).toEqual({ title: "Overview", content: "" });
+  });
+
   it("leaves pages without an H1 alone", () => {
     expect(splitTitle("## Modules\r\n")).toEqual({ title: null, content: "## Modules\n" });
   });
@@ -47,8 +56,9 @@ describe("generateMarkdown (example)", () => {
 
   it("produces one page per module, with @internal only in the internal edition", async () => {
     const internal = await generateMarkdown({ options: options("internal") });
+    temps.push(internal.out);
     const pub = await generateMarkdown({ options: options("public") });
-    temps.push(internal.out, pub.out);
+    temps.push(pub.out);
 
     expect(internal.pages.map((p) => p.path)).toEqual([
       "README.md",

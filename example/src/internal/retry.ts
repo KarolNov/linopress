@@ -33,15 +33,13 @@ export async function withRetry<T>(
   policy: RetryPolicy | undefined,
   fn: () => Promise<T>,
 ): Promise<T> {
-  const attempts = policy?.attempts ?? 1;
-  let lastError: unknown;
-  for (let i = 0; i < attempts; i++) {
+  const attempts = Math.max(1, policy?.attempts ?? 1);
+  for (let i = 0; ; i++) {
     try {
       return await fn();
     } catch (error) {
-      lastError = error;
+      if (i >= attempts - 1) throw error;
       await new Promise((r) => setTimeout(r, (policy?.baseDelayMs ?? 0) * 2 ** i));
     }
   }
-  throw lastError;
 }

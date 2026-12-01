@@ -1,6 +1,6 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@linopress/core";
 import { readMarkdownPages } from "./pages.ts";
@@ -19,6 +19,8 @@ export interface GenerateResult {
   readonly pages: Page[];
 }
 
+const MARKDOWN_PLUGIN = "typedoc-plugin-markdown";
+
 /** Resolves a plugin from this package first, so it works even when it isn't hoisted. */
 function resolvePlugin(name: string): string {
   try {
@@ -28,29 +30,67 @@ function resolvePlugin(name: string): string {
   }
 }
 
+/** Reads the options file's `plugin` list, so ours can be added to it rather than replace it. */
+async function configuredPlugins(options: GenerateOptions): Promise<string[]> {
+  const override = options.overrides?.["plugin"];
+  if (override !== undefined) return Array.isArray(override) ? override.map(String) : [];
+  try {
+    const file = resolve(options.options);
+    const parsed: unknown = JSON.parse(await readFile(file, "utf8"));
+    const plugin = (parsed as { plugin?: unknown } | null)?.plugin;
+    if (!Array.isArray(plugin)) return [];
+    // Relative plugin paths are relative to the options file, as TypeDoc reads them.
+    return plugin.map((p) => {
+      const name = String(p);
+      return name.startsWith(".") ? resolve(dirname(file), name) : name;
+    });
+  } catch {
+    // Non-JSON configs (JS, JSONC): TypeDoc reads them itself; fall back to just our plugin.
+    return [];
+  }
+}
+
 /**
  * Runs TypeDoc with typedoc-plugin-markdown and reads the result as pages.
  * `typedoc` and `typedoc-plugin-markdown` are peer dependencies, loaded lazily.
  */
 export async function generateMarkdown(options: GenerateOptions): Promise<GenerateResult> {
-  const typedoc = await import("typedoc").catch(() => {
-    throw new Error("The TypeDoc source needs `typedoc` and `typedoc-plugin-markdown` installed");
+  const typedoc = await import("typedoc").catch((error: unknown) => {
+    const missing = (error as { code?: unknown } | null)?.code === "ERR_MODULE_NOT_FOUND";
+    throw new Error(
+      missing
+        ? "The TypeDoc source needs `typedoc` and `typedoc-plugin-markdown` installed"
+        : "Failed to load `typedoc`",
+      { cause: error },
+    );
   });
+  const plugins = [
+    resolvePlugin(MARKDOWN_PLUGIN),
+    ...(await configuredPlugins(options)).filter((p) => p !== MARKDOWN_PLUGIN),
+  ];
+  const tempOut = options.out === undefined;
   const out = resolve(options.out ?? (await mkdtemp(join(tmpdir(), "linopress-"))));
 
-  const app = await typedoc.Application.bootstrapWithPlugins(
-    {
-      options: resolve(options.options),
-      plugin: [resolvePlugin("typedoc-plugin-markdown")],
-      ...options.overrides,
-      out,
-    },
-    [new typedoc.TypeDocReader(), new typedoc.TSConfigReader()],
-  );
-  const project = await app.convert();
-  if (!project) throw new Error(`TypeDoc failed to convert the project (${options.options})`);
-  await app.generateOutputs(project);
-  if (app.logger.hasErrors()) throw new Error("TypeDoc reported errors, see above");
+  try {
+    const app = await typedoc.Application.bootstrapWithPlugins(
+      {
+        options: resolve(options.options),
+        ...options.overrides,
+        plugin: [...new Set(plugins)],
+        out,
+        // Stale pages from earlier runs would otherwise be read back and synced.
+        cleanOutputDir: true,
+      },
+      [new typedoc.TypeDocReader(), new typedoc.TSConfigReader()],
+    );
+    const project = await app.convert();
+    if (!project) throw new Error(`TypeDoc failed to convert the project (${options.options})`);
+    await app.generateOutputs(project);
+    if (app.logger.hasErrors()) throw new Error("TypeDoc reported errors, see above");
 
-  return { out, pages: await readMarkdownPages(out) };
+    return { out, pages: await readMarkdownPages(out) };
+  } catch (error) {
+    if (tempOut) await rm(out, { recursive: true, force: true });
+    throw error;
+  }
 }

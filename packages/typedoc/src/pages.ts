@@ -2,7 +2,8 @@ import { readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import type { Page } from "@linopress/core";
 
-const H1 = /^\s*#\s+(.+?)\s*#*\s*\n+/;
+// A closing `#` run only counts after whitespace (CommonMark), so `# C#` keeps its `#`.
+const H1 = /^\s*#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*(?:\n+|$)/;
 
 /**
  * Splits a leading `# Title` off a Markdown page. Linear shows the doc title separately, so

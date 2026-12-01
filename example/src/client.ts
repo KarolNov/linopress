@@ -45,7 +45,7 @@ export class BillingClient {
   readonly #options: BillingClientOptions;
 
   constructor(options: BillingClientOptions) {
-    this.#options = options;
+    this.#options = { ...options };
   }
 
   /**
@@ -56,12 +56,7 @@ export class BillingClient {
    * @throws {@link BillingError} when the customer does not exist.
    */
   async createInvoice(customerId: string, total: Money): Promise<Invoice> {
-    return withRetry(this.#options.retry, async () => ({
-      id: "inv_1",
-      customerId,
-      total,
-      status: "draft",
-    }));
+    return { id: "inv_1", customerId, total, status: "draft" };
   }
 
   /**
@@ -73,7 +68,9 @@ export class BillingClient {
   }
 
   /** Settle an invoice. Idempotent. */
-  async settle(_invoiceId: string): Promise<void> {}
+  async settle(_invoiceId: string): Promise<void> {
+    return withRetry(this.#options.retry, async () => {});
+  }
 
   /**
    * Rotate the API key in place. Only used by the admin console.

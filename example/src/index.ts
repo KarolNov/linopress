@@ -7,5 +7,4 @@
  * @module acme-billing
  */
 export * from "./client.js";
-export * from "./internal/retry.js";
 export * from "./money.js";
