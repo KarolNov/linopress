@@ -115,10 +115,11 @@ on:
   pull_request:
 
 permissions:
-  contents: write # push commits the manifest back
+  contents: write # push saves the manifest to a branch
+  pull-requests: write # and opens a pull request to merge it
 
 concurrency:
-  group: linopress-${{ github.ref }} # one push at a time, so manifest commits don't race
+  group: linopress-${{ github.ref }} # one push at a time, so manifest saves don't race
 
 jobs:
   docs:
@@ -143,10 +144,12 @@ jobs:
 | `args`              |                                          | Extra CLI arguments, e.g. `--verbose`                                          |
 | `working-directory` | `.`                                      | Folder with `linopress.config`                                                 |
 | `linear-api-key`    | `LINEAR_API_KEY` from the environment    | Needed to push to Linear                                                       |
-| `commit-manifest`   | `true`                                   | After `push`, commit changed manifests back to the branch                      |
-| `manifest`          | `:(top,glob)**/.linopress-manifest.json` | Git pathspec of the manifests to commit                                        |
+| `save-manifest`     | `true`                                   | After `push`, save a changed manifest to a branch and open a pull request      |
+| `github-token`      | `github.token`                           | Token for the manifest pull request                                            |
+| `manifest`          | `:(top,glob)**/.linopress-manifest.json` | Git pathspec of the manifests to save                                          |
 
-Outputs: `command` (`plan` or `push`) and `manifest-commit` (the sha, when one was pushed).
+Outputs: `command` (`plan` or `push`), `manifest-branch` and `manifest-pr` (when the manifest
+changed).
 
 The action runs the `linopress` the project installs (it looks in `node_modules/.bin` from
 `working-directory` up to the repository root), because the config imports `linopress-cli/config` and
@@ -154,13 +157,24 @@ TypeDoc needs the project's dependencies. Install them in a step before it.
 
 **The manifest in CI.** `push` records which Linear doc each page became in
 `.linopress-manifest.json`, and the next push needs that record to update those docs rather than
-create new ones. So after a `push` that changed it, the action commits the manifest to the branch as
-`github-actions[bot]`, with `[skip ci]` in the message, and pushes it, rebasing first if the branch
-moved since checkout. This is why the job needs `contents: write`, and why a protected branch has to
-let GitHub Actions push to it. The commit runs even when the push failed part-way, since the docs it
-created so far are in the manifest. If the manifest changed but can't be committed (it's gitignored,
-the push ran on a tag, or the branch rejects the push), the job fails rather than lose it. Only the
-manifest is committed: Markdown output stays in the working tree for later steps.
+create new ones. The action doesn't commit to your default branch, since it's often protected.
+After a `push` that changed the manifest, it commits only the manifest to
+`linopress/manifest-<branch>` (one commit on top of what was published, force-pushed each time) and
+opens a pull request from it, or updates the open one. Merge it whenever convenient: until then,
+every run, `plan` on pull requests included, reads the manifest from that branch, so pushes in
+between update the same docs. Deleting the branch after merging is fine.
+
+- The manifest is saved even when the push failed part-way, since the docs created so far are in it.
+- If the manifest changed but can't be saved (it's gitignored, the push ran on a tag, or the branch
+  can't be pushed), the job fails rather than lose it.
+- If only the pull request can't be opened, the job warns and links to open it by hand: the manifest
+  is already safe on the branch. To let the action open it, allow GitHub Actions to create pull
+  requests (Settings → Actions → General).
+- A pull request opened with the default `GITHUB_TOKEN` doesn't trigger workflows. If your default
+  branch requires checks, pass a PAT or GitHub App token as `github-token`.
+
+Markdown output isn't committed: it stays in the working tree for later steps, such as building the
+site.
 
 ## Repository layout
 

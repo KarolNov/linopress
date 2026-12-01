@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Linopress GitHub Action (../action.yml): runs `linopress plan` or `push`, writes the output to
-# the job summary, and after a push commits the manifest back to the branch.
+# the job summary, and keeps the manifest on a branch with a pull request to merge it.
 #
 # Inputs arrive as INPUT_* environment variables; see action.yml for what each one means.
 set -uo pipefail
@@ -59,6 +59,32 @@ done
 [[ -n "$cli" ]] ||
   fail "linopress isn't installed in $PWD. Add linopress-cli to devDependencies and install dependencies (npm ci, pnpm install, ...) before this step."
 
+# --- The manifest branch -------------------------------------------------------------------------
+
+# `push` records which Linear doc each page became in the manifest, and the next push needs that
+# record. Instead of committing to the base branch (often protected), the action keeps the latest
+# manifest on `linopress/manifest-<base>` and opens a pull request from it. Until that's merged the
+# base branch's manifest is stale, so every run first takes the manifest from that branch.
+save="${INPUT_SAVE_MANIFEST:-true}"
+pathspec="${INPUT_MANIFEST:-:(top,glob)**/.linopress-manifest.json}"
+base=""
+if [[ "${GITHUB_EVENT_NAME:-}" == pull_request* && -n "${GITHUB_BASE_REF:-}" ]]; then
+  base="$GITHUB_BASE_REF"
+elif [[ "${GITHUB_REF:-}" == refs/heads/* ]]; then
+  base="${GITHUB_REF#refs/heads/}"
+fi
+mbranch="${base:+linopress/manifest-$base}"
+pending="" # sha of the manifest branch, when it exists
+
+if [[ "$save" == true && -n "$mbranch" ]] && git rev-parse --git-dir >/dev/null 2>&1 &&
+  git fetch --quiet --depth=1 origin "refs/heads/$mbranch" 2>/dev/null; then
+  pending="$(git rev-parse FETCH_HEAD)"
+  if git checkout "$pending" -- "$pathspec" 2>/dev/null; then
+    git reset --quiet -- "$pathspec"
+    echo "Using the manifest from $mbranch (${pending:0:7}), which may not be merged yet"
+  fi
+fi
+
 # --- Run ----------------------------------------------------------------------------------------
 
 log="$(mktemp)"
@@ -66,77 +92,111 @@ echo "linopress ${args[*]}"
 "$cli" "${args[@]}" 2>&1 | tee "$log"
 status=${PIPESTATUS[0]}
 
-if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  {
-    if [[ $status -eq 0 ]]; then echo "### Linopress $command"; else echo "### Linopress $command failed (exit $status)"; fi
-    echo
-    echo '````text'
-    cat "$log"
-    echo '````'
-  } >>"$GITHUB_STEP_SUMMARY"
-fi
+summary() { [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo -e "$*" >>"$GITHUB_STEP_SUMMARY"; return 0; }
+if [[ $status -eq 0 ]]; then summary "### Linopress $command\n"; else summary "### Linopress $command failed (exit $status)\n"; fi
+summary '````text'
+[[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && cat "$log" >>"$GITHUB_STEP_SUMMARY"
+summary '````'
 
-# --- Commit the manifest back -------------------------------------------------------------------
+# --- Save the manifest --------------------------------------------------------------------------
 
 # Runs even when the push failed part-way: the CLI saves the manifest after every change, and
 # dropping it would make the next run create the docs it already created again. So a manifest that
-# changed but can't be committed fails the job.
+# changed but can't be saved fails the job.
 lost() {
   echo "::error title=Linopress manifest not saved::$1 The next push will create the Linear docs again."
   status=$((status == 0 ? 1 : status))
 }
 
-commit_manifest() {
+save_manifest() {
   git rev-parse --git-dir >/dev/null 2>&1 || return 0
 
   local ignored
-  ignored="$(git ls-files --others --ignored --exclude-standard -- "$INPUT_MANIFEST")"
+  ignored="$(git ls-files --others --ignored --exclude-standard -- "$pathspec")"
   if [[ -n "$ignored" ]]; then
     lost "The manifest is gitignored, so it can't be committed: ${ignored//$'\n'/, }. Remove it from .gitignore."
     return
   fi
 
-  git add -- "$INPUT_MANIFEST" 2>/dev/null
-  if git diff --cached --quiet -- "$INPUT_MANIFEST"; then
-    echo "Manifest unchanged; nothing to commit."
+  git add -- "$pathspec" 2>/dev/null
+  # Nothing new since the last save: the manifest branch (or, without one, the base) has it.
+  if git diff --cached --quiet "${pending:-HEAD}" -- "$pathspec"; then
+    git reset --quiet -- "$pathspec"
+    echo "Manifest unchanged; nothing to save."
     return
   fi
-  if [[ "${GITHUB_REF:-}" != refs/heads/* ]]; then
-    lost "Pushed from ${GITHUB_REF:-an unknown ref}, which isn't a branch, so the manifest can't be committed back. Run push on a branch."
+  if [[ -z "$mbranch" ]]; then
+    git reset --quiet -- "$pathspec"
+    lost "Pushed from ${GITHUB_REF:-an unknown ref}, which isn't a branch, so there's nowhere to open the manifest pull request. Run push on a branch."
     return
   fi
-  local branch="${GITHUB_REF#refs/heads/}"
 
+  # The manifest branch is always one commit on top of what was just published, so its pull
+  # request shows only the manifest change. Force-pushed: it holds no other work.
   if ! git -c user.name="github-actions[bot]" \
     -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-    commit --quiet -m "Update Linopress manifest [skip ci]" -- "$INPUT_MANIFEST"; then
+    commit --quiet --allow-empty -m "Update Linopress manifest" -- "$pathspec"; then
     lost "Couldn't commit the manifest."
     return
   fi
+  if ! git push --quiet --force origin "HEAD:refs/heads/$mbranch"; then
+    git reset --quiet --soft HEAD~1 && git reset --quiet -- "$pathspec"
+    lost "Couldn't push $mbranch. Does the job have 'permissions: contents: write', and may it create that branch?"
+    return
+  fi
+  local sha
+  sha="$(git rev-parse HEAD)"
+  echo "Saved the manifest to $mbranch: $sha"
+  output manifest-branch "$mbranch"
 
-  # Another commit may have landed on the branch since checkout: rebase onto it and retry.
-  local attempt
-  for attempt in 1 2 3; do
-    if git push --quiet origin "HEAD:refs/heads/$branch" 2>"$log.push"; then
-      local sha
-      sha="$(git rev-parse HEAD)"
-      echo "Committed the manifest to $branch: $sha"
-      output manifest-commit "$sha"
-      [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] &&
-        echo -e "\nCommitted the manifest to \`$branch\` (${sha:0:7})." >>"$GITHUB_STEP_SUMMARY"
-      return
-    fi
-    if [[ $attempt -lt 3 ]]; then
-      echo "$branch moved since checkout; rebasing the manifest commit and retrying"
-      git pull --quiet --rebase origin "$branch" || break
-    fi
-  done
-  cat "$log.push" >&2
-  lost "Couldn't push the manifest to $branch. Does the job have 'permissions: contents: write', and may it push to $branch?"
+  # Leave the checkout as it was, with the new manifest in the working tree only.
+  git reset --quiet --soft HEAD~1
+  local same_as_base=false
+  git diff --cached --quiet HEAD -- "$pathspec" && same_as_base=true
+  git reset --quiet -- "$pathspec"
+
+  # Back to what the base has (e.g. a push undid a pending change): no pull request needed.
+  if [[ "$same_as_base" == true ]]; then
+    summary "\nSaved the manifest to \`$mbranch\` (${sha:0:7}); it matches \`$base\`."
+    return
+  fi
+  open_pull_request "$sha"
 }
 
-if [[ "$command" == push && "${INPUT_COMMIT_MANIFEST:-true}" == true ]]; then
-  commit_manifest
+open_pull_request() {
+  local url=""
+  local repo="${GITHUB_REPOSITORY:-}"
+  local compare="${GITHUB_SERVER_URL:-https://github.com}/$repo/compare/$base...$mbranch?expand=1"
+  export GH_TOKEN="${INPUT_GITHUB_TOKEN:-${GH_TOKEN:-}}"
+  if command -v gh >/dev/null && [[ -n "$repo" && -n "$GH_TOKEN" ]]; then
+    url="$(gh pr list --repo "$repo" --head "$mbranch" --base "$base" --state open \
+      --json url --jq '.[0].url // empty' 2>/dev/null)"
+    if [[ -n "$url" ]]; then
+      echo "Updated the open manifest pull request: $url"
+    else
+      url="$(gh pr create --repo "$repo" --base "$base" --head "$mbranch" \
+        --title "Update Linopress manifest" \
+        --body "Linopress published docs from \`$base\` and recorded which Linear documents it created or updated in \`.linopress-manifest.json\`. Merge this so \`$base\` has that record. Until then, runs read the manifest from \`$mbranch\`, and later pushes update this pull request." \
+        2>"$log.pr")" || url=""
+      if [[ -n "$url" ]]; then
+        echo "Opened the manifest pull request: $url"
+      else
+        cat "$log.pr" >&2
+      fi
+    fi
+  fi
+  if [[ -n "$url" ]]; then
+    output manifest-pr "$url"
+    summary "\nThe manifest changed: merge $url to save it to \`$base\`."
+  else
+    # The manifest is safe on the branch, so this is a warning, not a failure.
+    echo "::warning title=Linopress manifest pull request::Couldn't open a pull request for $mbranch. Open it yourself: $compare. To let the action do it, grant 'permissions: pull-requests: write' and allow GitHub Actions to create pull requests (Settings → Actions → General)."
+    summary "\nThe manifest changed and is saved on \`$mbranch\`. [Open a pull request]($compare) to merge it."
+  fi
+}
+
+if [[ "$command" == push && "$save" == true ]]; then
+  save_manifest
 fi
 
 exit "$status"

@@ -128,8 +128,9 @@ The config is checked when loaded: an unknown option, a `team` on a Markdown edi
 
 ## GitHub Action
 
-`KarolNov/linopress@v0` runs `plan` on pull requests and `push` on pushes to the default branch, writes
-the output to the job summary, and commits the manifest back after a push. See the
+`KarolNov/linopress@v0` runs `plan` on pull requests and `push` on pushes to the default branch,
+writes the output to the job summary, and after a push saves the manifest to a branch with a pull
+request to merge it. See the
 [repository README](https://github.com/KarolNov/linopress#github-action) for the workflow and inputs.
 
 ## Programmatic use
