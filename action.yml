@@ -1,0 +1,67 @@
+name: Linopress
+description: Plan or publish TypeScript API docs to Linear Documents and Markdown with linopress-cli.
+author: Karol Novljaković
+branding:
+  icon: book-open
+  color: purple
+
+inputs:
+  command:
+    description: >-
+      `plan`, `push`, or `auto` (the default): `push` on a push to the default branch, `plan`
+      everywhere else, such as pull requests.
+    default: auto
+  edition:
+    description: Edition to run, from linopress.config. Empty runs every edition (`--all`).
+    default: ""
+  team:
+    description: Linear team id to hold the docs (overrides the config; needs `edition`).
+    default: ""
+  project:
+    description: Linear project id to hold the docs (overrides the config; needs `edition`).
+    default: ""
+  args:
+    description: Extra arguments for the CLI, e.g. `--verbose`.
+    default: ""
+  working-directory:
+    description: Folder with linopress.config, relative to the repository root.
+    default: "."
+  linear-api-key:
+    description: >-
+      Linear API key, needed to push to Linear. Pass it from a secret. Falls back to the
+      LINEAR_API_KEY environment variable.
+    default: ""
+  commit-manifest:
+    description: >-
+      After `push`, commit changed Linopress manifests back to the branch so the next run updates
+      the same Linear docs instead of creating new ones. Needs `permissions: contents: write`.
+    default: "true"
+  manifest:
+    description: Git pathspec of the manifest files to commit back.
+    default: ":(top,glob)**/.linopress-manifest.json"
+
+outputs:
+  command:
+    description: The command that ran, `plan` or `push`.
+    value: ${{ steps.run.outputs.command }}
+  manifest-commit:
+    description: Sha of the manifest commit pushed back, if there was one.
+    value: ${{ steps.run.outputs.manifest-commit }}
+
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: bash "$GITHUB_ACTION_PATH/action/run.sh"
+      env:
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_EDITION: ${{ inputs.edition }}
+        INPUT_TEAM: ${{ inputs.team }}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_ARGS: ${{ inputs.args }}
+        INPUT_LINEAR_API_KEY: ${{ inputs.linear-api-key }}
+        INPUT_COMMIT_MANIFEST: ${{ inputs.commit-manifest }}
+        INPUT_MANIFEST: ${{ inputs.manifest }}
+        DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}

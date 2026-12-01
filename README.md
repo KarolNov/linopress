@@ -101,6 +101,67 @@ reference; the manifest keeps each file's hash, so only new or changed files are
 Markdown, it's copied to `<out>/_media/`. `plan` lists the uploads and warns about files that don't
 exist.
 
+## GitHub Action
+
+The action in this repository runs `plan` on pull requests and `push` on pushes to the default
+branch, and writes the CLI's output to the job summary:
+
+```yaml
+# .github/workflows/docs.yml
+name: Docs
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write # push commits the manifest back
+
+concurrency:
+  group: linopress-${{ github.ref }} # one push at a time, so manifest commits don't race
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci # linopress-cli, TypeDoc and your project's dependencies
+      - uses: KarolNov/linopress@v0
+        with:
+          linear-api-key: ${{ secrets.LINEAR_API_KEY }}
+      # On push, the Markdown editions are now in their `out` folders: build and deploy the site here.
+```
+
+| Input               | Default                                  | Meaning                                                                        |
+| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `command`           | `auto`                                   | `plan`, `push`, or `auto`: `push` on a push to the default branch, else `plan` |
+| `edition`           | every edition (`--all`)                  | One edition from the config                                                    |
+| `team`, `project`   |                                          | Linear team or project id, overriding the config (needs `edition`)             |
+| `args`              |                                          | Extra CLI arguments, e.g. `--verbose`                                          |
+| `working-directory` | `.`                                      | Folder with `linopress.config`                                                 |
+| `linear-api-key`    | `LINEAR_API_KEY` from the environment    | Needed to push to Linear                                                       |
+| `commit-manifest`   | `true`                                   | After `push`, commit changed manifests back to the branch                      |
+| `manifest`          | `:(top,glob)**/.linopress-manifest.json` | Git pathspec of the manifests to commit                                        |
+
+Outputs: `command` (`plan` or `push`) and `manifest-commit` (the sha, when one was pushed).
+
+The action runs the `linopress` the project installs (it looks in `node_modules/.bin` from
+`working-directory` up to the repository root), because the config imports `linopress-cli/config` and
+TypeDoc needs the project's dependencies. Install them in a step before it.
+
+**The manifest in CI.** `push` records which Linear doc each page became in
+`.linopress-manifest.json`, and the next push needs that record to update those docs rather than
+create new ones. So after a `push` that changed it, the action commits the manifest to the branch as
+`github-actions[bot]`, with `[skip ci]` in the message, and pushes it, rebasing first if the branch
+moved since checkout. This is why the job needs `contents: write`, and why a protected branch has to
+let GitHub Actions push to it. The commit runs even when the push failed part-way, since the docs it
+created so far are in the manifest. If the manifest changed but can't be committed (it's gitignored,
+the push ran on a tag, or the branch rejects the push), the job fails rather than lose it. Only the
+manifest is committed: Markdown output stays in the working tree for later steps.
+
 ## Repository layout
 
 ```

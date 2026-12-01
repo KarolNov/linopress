@@ -126,6 +126,12 @@ The config is checked when loaded: an unknown option, a `team` on a Markdown edi
   and hand-written pages. If a page would overwrite a file it didn't write, `push` stops and names it;
   `--force` replaces it. Each Markdown edition needs its own `out`.
 
+## GitHub Action
+
+`KarolNov/linopress@v0` runs `plan` on pull requests and `push` on pushes to the default branch, writes
+the output to the job summary, and commits the manifest back after a push. See the
+[repository README](https://github.com/KarolNov/linopress#github-action) for the workflow and inputs.
+
 ## Programmatic use
 
 The engine is exported too: `linopress-cli` (sync engine), `linopress-cli/config`,

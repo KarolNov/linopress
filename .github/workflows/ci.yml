@@ -37,3 +37,11 @@ jobs:
           pnpm --filter linopress-example plan
           pnpm --filter linopress-example docs
           test -f example/docs/api/client.md && test ! -e example/docs/api/internal
+      - name: Run the GitHub Action on the example
+        id: action
+        uses: ./
+        with:
+          command: plan
+          working-directory: example
+      - name: Check the action's outputs
+        run: test "${{ steps.action.outputs.command }}" = plan
