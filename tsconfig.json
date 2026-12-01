@@ -3,6 +3,7 @@
   "references": [
     { "path": "packages/core" },
     { "path": "packages/linear" },
+    { "path": "packages/typedoc" },
     { "path": "tsconfig.config.json" }
   ]
 }

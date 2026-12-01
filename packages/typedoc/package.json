@@ -1,0 +1,21 @@
+{
+  "name": "@linopress/typedoc",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeDoc source adapter for Linopress: runs TypeDoc + typedoc-plugin-markdown and reads the output as pages.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@linopress/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "typedoc": "^0.28.0",
+    "typedoc-plugin-markdown": "^4.0.0"
+  },
+  "devDependencies": {
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1"
+  }
+}
