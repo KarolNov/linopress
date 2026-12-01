@@ -137,17 +137,16 @@ describe("LinearTarget", () => {
     ]);
   });
 
-  it("archives by trashing, never by deleting", async () => {
-    const f = fakeFetch([{ json: updated }]);
+  it("archives with documentDelete, Linear's (recoverable) trash action", async () => {
+    const f = fakeFetch([{ json: { data: { documentDelete: { success: true } } } }]);
     const target = new LinearTarget({
       container: { type: "team", id: "T" },
       apiKey: "lin_api_x",
       fetch: f.impl,
     });
     await target.archive("d1");
-    expect(f.calls[0]?.body.query).toContain("documentUpdate");
-    expect(f.calls[0]?.body.query).not.toContain("documentDelete");
-    expect(f.calls[0]?.body.variables).toEqual({ id: "d1", input: { trashed: true } });
+    expect(f.calls[0]?.body.query).toContain("documentDelete");
+    expect(f.calls[0]?.body.variables).toEqual({ id: "d1" });
   });
 
   it("requires credentials", () => {
@@ -205,19 +204,23 @@ describe("LinearTarget", () => {
     await expect(target.update("d1", { content: "c" })).rejects.toBeInstanceOf(DocNotFoundError);
   });
 
-  it("rejects nested docs in a project container", async () => {
-    const f = fakeFetch([]);
+  it("nests docs in a project container too", async () => {
+    const f = fakeFetch([{ json: created }]);
     const target = new LinearTarget({
       container: { type: "project", id: "P" },
       apiKey: "lin_api_x",
       fetch: f.impl,
     });
-    await expect(
-      target.create({ title: "t", content: "c", parentId: "root", sortOrder: 0 }),
-    ).rejects.toThrow(/team container/);
-    await expect(
-      target.update("d1", { position: { parentId: "root", sortOrder: 0 } }),
-    ).rejects.toThrow(/team container/);
-    expect(f.calls).toHaveLength(0);
+    await target.create({ title: "t", content: "c", parentId: "root", sortOrder: 1 });
+    expect(f.calls[0]?.body.variables).toEqual({
+      input: {
+        title: "t",
+        content: "c",
+        projectId: "P",
+        parentDocumentId: "root",
+        subDocumentSortOrder: 1,
+        sortOrder: 1,
+      },
+    });
   });
 });

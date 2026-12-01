@@ -54,6 +54,22 @@ Other notes:
 nested under it. A read-back through the API confirmed `parentDocument`, `team` and
 `subDocumentSortOrder` were all set as sent. **Team docs and nesting both work in production via a personal API key.**
 
+### Project docs, nesting and trash (2026-12-01)
+
+Checked live in a throwaway project ("linopress nesting test", team WTA, since archived):
+
+- **Nesting works in projects too.** `documentCreate` with `projectId` + `parentDocumentId` +
+  `subDocumentSortOrder` set all three as sent (`team` is null on project docs). Un-nesting with
+  `parentDocumentId: null` and re-nesting through `documentUpdate` both work.
+- **`documentUpdate` with `trashed: true` is rejected** ("invalid trashed state": a document can't
+  be trashed without being archived). `documentDelete` is Linear's trash action: the doc gets
+  `trashed: true` and `archivedAt`, stays readable through `document(id)`, and is restorable
+  from the UI. Calling it again on a trashed doc still succeeds.
+- **Updates to a trashed doc succeed** and the payload's `document` reports `trashed: true`, so a
+  target must check that state to notice docs trashed outside Linopress.
+- **Unknown ids** fail with `Entity not found: Document` (`extensions.code: INPUT_ERROR`), for
+  both `documentUpdate` and `document(id)`.
+
 ### Rendering
 
 Checked on the live pages (rendered DOM in the browser + `document.content` read back over the API):
