@@ -48,6 +48,38 @@ describe("createGraphQLClient", () => {
     await expect(gql("{ x }")).rejects.toThrow("Argument Validation Error");
     await expect(gql("{ x }")).rejects.toBeInstanceOf(LinearApiError);
   });
+
+  it("raises LinearApiError for null data and non-JSON bodies", async () => {
+    const f = fakeFetch([{ json: { data: null } }]);
+    const gql = createGraphQLClient({ apiKey: "lin_api_x", fetch: f.impl });
+    await expect(gql("{ x }")).rejects.toBeInstanceOf(LinearApiError);
+
+    const html = (async () =>
+      new Response("<html>portal</html>", { status: 200 })) as unknown as typeof fetch;
+    await expect(
+      createGraphQLClient({ apiKey: "lin_api_x", fetch: html })("{ x }"),
+    ).rejects.toThrow(/non-JSON body.*<html>portal/);
+  });
+
+  it("retries rate-limited requests, then gives up", async () => {
+    const limited = {
+      json: { errors: [{ message: "slow down", extensions: { code: "RATELIMITED" } }] },
+    };
+    const f = fakeFetch([limited, { status: 429, json: {} }, { json: { data: { ok: 1 } } }]);
+    const gql = createGraphQLClient({ apiKey: "lin_api_x", fetch: f.impl, retryDelayMs: 0 });
+    await expect(gql("{ ok }")).resolves.toEqual({ ok: 1 });
+    expect(f.calls).toHaveLength(3);
+
+    const g = fakeFetch([limited, limited]);
+    const once = createGraphQLClient({
+      apiKey: "lin_api_x",
+      fetch: g.impl,
+      maxRetries: 1,
+      retryDelayMs: 0,
+    });
+    await expect(once("{ ok }")).rejects.toThrow("slow down");
+    expect(g.calls).toHaveLength(2);
+  });
 });
 
 describe("LinearTarget", () => {
@@ -124,20 +156,20 @@ describe("LinearTarget", () => {
     );
   });
 
-  it("reports deleted docs as DocNotFoundError and passes other errors through", async () => {
-    const f = fakeFetch([
-      {
-        json: {
-          errors: [
-            {
-              message: "Entity not found: Document",
-              extensions: { code: "INVALID_INPUT" },
-            },
-          ],
-        },
+  it("reports deleted docs as DocNotFoundError only after a read confirms it", async () => {
+    const notFound = {
+      json: {
+        errors: [{ message: "Entity not found: Document", extensions: { code: "INVALID_INPUT" } }],
       },
+    };
+    const f = fakeFetch([
+      notFound,
+      notFound, // read-back of "gone": also not found
       { json: { errors: [{ message: "x", extensions: { code: "NOT_FOUND" } }] } },
+      { json: { data: { document: null } } },
       { json: { errors: [{ message: "Argument Validation Error" }] } },
+      notFound, // e.g. a stale parentDocumentId...
+      { json: { data: { document: { id: "d1", trashed: false, archivedAt: null } } } }, // ...but d1 is live
     ]);
     const target = new LinearTarget({
       container: { type: "team", id: "T" },
@@ -147,5 +179,45 @@ describe("LinearTarget", () => {
     await expect(target.update("gone", { title: "t" })).rejects.toBeInstanceOf(DocNotFoundError);
     await expect(target.archive("gone")).rejects.toBeInstanceOf(DocNotFoundError);
     await expect(target.update("d1", { title: "t" })).rejects.toBeInstanceOf(LinearApiError);
+    const moved = target.update("d1", { position: { parentId: "stale", sortOrder: 0 } });
+    await expect(moved).rejects.toBeInstanceOf(LinearApiError);
+    await expect(moved).rejects.not.toBeInstanceOf(DocNotFoundError);
+  });
+
+  it("reports a doc trashed outside Linopress as DocNotFoundError on update", async () => {
+    const f = fakeFetch([
+      {
+        json: {
+          data: {
+            documentUpdate: {
+              success: true,
+              document: { id: "d1", trashed: true, archivedAt: null },
+            },
+          },
+        },
+      },
+    ]);
+    const target = new LinearTarget({
+      container: { type: "team", id: "T" },
+      apiKey: "lin_api_x",
+      fetch: f.impl,
+    });
+    await expect(target.update("d1", { content: "c" })).rejects.toBeInstanceOf(DocNotFoundError);
+  });
+
+  it("rejects nested docs in a project container", async () => {
+    const f = fakeFetch([]);
+    const target = new LinearTarget({
+      container: { type: "project", id: "P" },
+      apiKey: "lin_api_x",
+      fetch: f.impl,
+    });
+    await expect(
+      target.create({ title: "t", content: "c", parentId: "root", sortOrder: 0 }),
+    ).rejects.toThrow(/team container/);
+    await expect(
+      target.update("d1", { position: { parentId: "root", sortOrder: 0 } }),
+    ).rejects.toThrow(/team container/);
+    expect(f.calls).toHaveLength(0);
   });
 });

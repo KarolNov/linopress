@@ -19,8 +19,17 @@ const CREATE = `mutation LinopressCreate($input: DocumentCreateInput!) {
 }`;
 
 const UPDATE = `mutation LinopressUpdate($id: String!, $input: DocumentUpdateInput!) {
-  documentUpdate(id: $id, input: $input) { success }
+  documentUpdate(id: $id, input: $input) { success document { id trashed archivedAt } }
 }`;
+
+const READ = `query LinopressDoc($id: String!) {
+  document(id: $id) { id trashed archivedAt }
+}`;
+
+interface DocState {
+  readonly trashed?: boolean | null;
+  readonly archivedAt?: string | null;
+}
 
 export interface LinearTargetOptions extends Omit<GraphQLClientOptions, "apiKey"> {
   readonly container: Container;
@@ -45,15 +54,21 @@ function positionFields(position: DocPosition): Record<string, unknown> {
 
 const NOT_FOUND = /entity not found|could not find|not[ _-]?found/i;
 
-/** True when Linear rejected a request because the document no longer exists. */
-function isNotFound(error: unknown): boolean {
+/**
+ * True when every error Linear returned reads as "not found". This alone doesn't say *which*
+ * entity is missing (it may be a parent doc), so callers confirm with a read of the doc itself.
+ */
+function looksNotFound(error: unknown): boolean {
   return (
     error instanceof LinearApiError &&
-    error.errors.some(
+    error.errors.length > 0 &&
+    error.errors.every(
       (e) => NOT_FOUND.test(e.message) || NOT_FOUND.test(String(e.extensions?.["code"] ?? "")),
     )
   );
 }
+
+const isGone = (doc: DocState | null | undefined) => !doc || !!doc.trashed || !!doc.archivedAt;
 
 /** Linear Documents as a Linopress target, scoped to one team or project. */
 export class LinearTarget implements DocumentTarget {
@@ -71,7 +86,17 @@ export class LinearTarget implements DocumentTarget {
     }
   }
 
+  /** Nesting is only confirmed for team docs (docs/spike-findings.md), so project docs stay flat. */
+  #assertNestable(position: DocPosition): void {
+    if (this.container.type === "project" && position.parentId !== null) {
+      throw new Error(
+        "Nested docs are only supported in a team container; use a team or the flat layout for projects",
+      );
+    }
+  }
+
   async create(input: CreateDocInput): Promise<RemoteDoc> {
+    this.#assertNestable(input);
     const containerField = this.container.type === "team" ? "teamId" : "projectId";
     const { parentDocumentId, ...position } = positionFields(input);
     const data = await this.#request<{
@@ -85,18 +110,22 @@ export class LinearTarget implements DocumentTarget {
         ...(parentDocumentId !== null && { parentDocumentId }),
       },
     });
-    const doc = data.documentCreate.document;
-    if (!data.documentCreate.success || !doc)
+    const doc = data.documentCreate?.document;
+    if (!data.documentCreate?.success || !doc)
       throw new Error(`documentCreate failed for "${input.title}"`);
     return { id: doc.id, url: doc.url };
   }
 
+  /** Throws `DocNotFoundError` when the doc is deleted, or trashed/archived outside Linopress. */
   async update(id: string, input: UpdateDocInput): Promise<void> {
-    await this.#mutateUpdate(id, {
+    if (input.position) this.#assertNestable(input.position);
+    const doc = await this.#mutateUpdate(id, {
       ...(input.title !== undefined && { title: input.title }),
       ...(input.content !== undefined && { content: input.content }),
       ...(input.position && positionFields(input.position)),
     });
+    // Linear accepts updates to trashed docs; the write landed in the trash, so report it gone.
+    if (doc && isGone(doc)) throw new DocNotFoundError(id);
   }
 
   /**
@@ -107,15 +136,28 @@ export class LinearTarget implements DocumentTarget {
     await this.#mutateUpdate(id, { trashed: true });
   }
 
-  /** Throws `DocNotFoundError` when the doc no longer exists (deleted, or purged from trash). */
-  async #mutateUpdate(id: string, input: Record<string, unknown>): Promise<void> {
-    let data: { documentUpdate: { success: boolean } };
+  /**
+   * Returns the doc's state after the update. Throws `DocNotFoundError` only when a read confirms
+   * this doc is gone (deleted, purged, trashed or archived); other "not found" errors pass through.
+   */
+  async #mutateUpdate(id: string, input: Record<string, unknown>): Promise<DocState | null> {
+    let data: { documentUpdate: { success: boolean; document?: DocState | null } | null };
     try {
-      data = await this.#request<{ documentUpdate: { success: boolean } }>(UPDATE, { id, input });
+      data = await this.#request<typeof data>(UPDATE, { id, input });
     } catch (error) {
-      if (isNotFound(error)) throw new DocNotFoundError(id);
+      if (looksNotFound(error) && (await this.#confirmGone(id))) throw new DocNotFoundError(id);
       throw error;
     }
-    if (!data.documentUpdate.success) throw new Error(`documentUpdate failed for ${id}`);
+    if (!data.documentUpdate?.success) throw new Error(`documentUpdate failed for ${id}`);
+    return data.documentUpdate.document ?? null;
+  }
+
+  async #confirmGone(id: string): Promise<boolean> {
+    try {
+      const data = await this.#request<{ document: DocState | null }>(READ, { id });
+      return isGone(data.document);
+    } catch (error) {
+      return looksNotFound(error);
+    }
   }
 }
