@@ -1,4 +1,8 @@
 {
   "files": [],
-  "references": [{ "path": "packages/core" }, { "path": "tsconfig.config.json" }]
+  "references": [
+    { "path": "packages/core" },
+    { "path": "packages/linear" },
+    { "path": "tsconfig.config.json" }
+  ]
 }
