@@ -85,7 +85,9 @@ warning fails `plan`, `push` and `print`, so `plan` in CI catches it.
 - `linear`: TypeDoc's `<a id>` anchors are removed and in-page `#` links unlinked (Linear shows the
   former as text, and its heading ids aren't TypeDoc's), relative links point at the Linear docs,
   images are uploaded, and every doc gets a footer linking its source files. Sync state lives in
-  `.linopress-manifest.json`.
+  `.linopress-manifest.json`. Linear's version history records only edits made in Linear, not
+  updates through its API, so synced docs show no history there: the git history of the doc
+  comments is the record of what changed.
 - `markdown`: pages are written to `out` as they are, anchors and `#fragment` links included, with
   their title as an H1 and a "generated, edit the source" comment on top. Embedded images are copied
   next to them. `push` writes changed files and deletes the files of removed pages. It lists what it
