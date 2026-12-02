@@ -1,0 +1,11 @@
+{
+  "$schema": "https://typedoc-plugin-markdown.org/schema.json",
+  "extends": ["./typedoc.public.json"],
+  "entryPoints": ["packages/*/src/**/*.ts"],
+  "exclude": [
+    "**/*.test.ts",
+    "packages/core/src/testing.ts",
+    "packages/{core,linear,markdown,typedoc}/src/index.ts"
+  ],
+  "excludeInternal": false
+}

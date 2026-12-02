@@ -31,6 +31,11 @@ inputs:
       Linear API key, needed to push to Linear. Pass it from a secret. Falls back to the
       LINEAR_API_KEY environment variable.
     default: ""
+  comment:
+    description: >-
+      On pull requests, also post the plan as a comment, edited in place on later pushes. Needs
+      `permissions: pull-requests: write`; pull requests from forks only get the job summary.
+    default: "false"
   save-manifest:
     description: >-
       After `push`, save a changed manifest so the next run updates the same Linear docs instead of
@@ -73,6 +78,7 @@ runs:
         INPUT_PROJECT: ${{ inputs.project }}
         INPUT_ARGS: ${{ inputs.args }}
         INPUT_LINEAR_API_KEY: ${{ inputs.linear-api-key }}
+        INPUT_COMMENT: ${{ inputs.comment }}
         INPUT_SAVE_MANIFEST: ${{ inputs.save-manifest }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
         INPUT_MANIFEST: ${{ inputs.manifest }}

@@ -1,3 +1,8 @@
+/**
+ * `defineConfig` and the types of `linopress.config.ts`, plus `validateConfig` and `loadConfig`.
+ *
+ * @module linopress-cli/config
+ */
 import { access } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -77,7 +82,11 @@ const TARGET_KEYS: Record<EditionConfig["target"], readonly string[]> = {
   markdown: ["out"],
 };
 
-/** True when `a` and `b` are the same folder or one is inside the other. */
+/**
+ * True when `a` and `b` are the same folder or one is inside the other.
+ *
+ * @internal
+ */
 export function overlaps(a: string, b: string): boolean {
   const inside = (x: string, y: string) => {
     const rel = relative(y, x);

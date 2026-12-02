@@ -1,0 +1,53 @@
+# Linopress documents itself: plan on pull requests; on main, push the internal edition to Linear,
+# write the public edition into site/api, and deploy the VitePress site in site/ to Cloudflare.
+name: Docs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }} # one push at a time, so manifest saves don't race
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push saves the manifest to a branch
+      pull-requests: write # and opens a pull request to merge it
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      # Installs the published linopress-cli (a root devDependency), which the action runs.
+      - run: pnpm install --frozen-lockfile
+      - name: Linopress
+        uses: ./
+        with:
+          linear-api-key: ${{ secrets.LINEAR_API_KEY }}
+          comment: true # the plan as a pull request comment, too
+        env:
+          LINOPRESS_TEAM: ${{ vars.LINOPRESS_TEAM }} # the Linear team for the internal edition
+      # On pull requests, plan wrote nothing: write the public edition so the site build can check
+      # its links. On main, push already wrote it, so this finds nothing to do.
+      - run: pnpm docs:api
+      - run: pnpm docs:build
+      # The site goes to Cloudflare as an assets-only Worker (cloudflare.config.ts). Pull requests
+      # check the deploy without uploading or credentials; pushes to main upload it.
+      - if: github.event_name != 'push'
+        run: npx cf deploy site/.vitepress/dist --dry-run
+        env:
+          CF_SEND_TELEMETRY: "false"
+      - if: github.event_name == 'push'
+        run: npx cf deploy site/.vitepress/dist
+        env:
+          CF_SEND_TELEMETRY: "false"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

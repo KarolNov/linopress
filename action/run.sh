@@ -106,10 +106,62 @@ echo "linopress ${args[*]}"
 status=${PIPESTATUS[0]}
 
 summary() { [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo -e "$*" >>"$GITHUB_STEP_SUMMARY"; return 0; }
-if [[ $status -eq 0 ]]; then summary "### Linopress $command\n"; else summary "### Linopress $command failed (exit $status)\n"; fi
+# One heading for the job summary and the pull request comment.
+if [[ "$command" == plan ]]; then heading="Planned docs updates (Linopress)"; else heading="Published docs updates (Linopress)"; fi
+[[ $status -eq 0 ]] || heading="$heading: $command failed, exit $status"
+summary "### $heading\n"
 summary '````text'
 [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && cat "$log" >>"$GITHUB_STEP_SUMMARY"
 summary '````'
+
+# --- Plan comment on the pull request -----------------------------------------------------------
+
+# One comment per pull request, found by its marker and edited on later runs. Pull requests from
+# forks get a read-only token, so a failure here warns and leaves the plan in the job summary.
+marker="<!-- linopress-plan -->"
+comment_plan() {
+  local pr="${GITHUB_REF:-}"
+  pr="${pr#refs/pull/}"
+  pr="${pr%%/*}"
+  [[ "$pr" =~ ^[0-9]+$ ]] || return 0
+  if ! has_gh; then
+    echo "::warning title=Linopress plan comment::Can't comment on the pull request without gh and a token; the plan is in the job summary."
+    return 0
+  fi
+
+  # GitHub caps a comment at 65536 characters; keep the end of a longer plan.
+  local body="$log.comment" limit=60000
+  {
+    echo "$marker"
+    echo "### $heading"
+    echo
+    [[ $(wc -c <"$log") -le $limit ]] || echo "_Truncated: the full plan is in the job summary._"
+    echo '````text'
+    tail -c "$limit" "$log"
+    echo '````'
+    echo
+    echo "<sub>Updated on every push to this pull request.</sub>"
+  } >"$body"
+
+  local id
+  id="$(gh api "repos/$repo/issues/$pr/comments" --paginate \
+    --jq ".[] | select(.body | startswith(\"$marker\")) | .id" 2>/dev/null | head -n 1)"
+  if [[ -n "$id" ]] &&
+    gh api -X PATCH "repos/$repo/issues/comments/$id" -F "body=@$body" >/dev/null 2>"$log.err"; then
+    echo "Updated the plan comment on pull request #$pr"
+  elif [[ -z "$id" ]] &&
+    gh api -X POST "repos/$repo/issues/$pr/comments" -F "body=@$body" >/dev/null 2>"$log.err"; then
+    echo "Commented the plan on pull request #$pr"
+  else
+    cat "$log.err" >&2
+    echo "::warning title=Linopress plan comment::Couldn't comment on pull request #$pr; the plan is in the job summary. Grant 'permissions: pull-requests: write' (pull requests from forks can't be commented on)."
+  fi
+}
+
+if [[ "$command" == plan && "${INPUT_COMMENT:-false}" == true &&
+  "${GITHUB_EVENT_NAME:-}" == pull_request* ]]; then
+  comment_plan
+fi
 
 # --- Save the manifest --------------------------------------------------------------------------
 
