@@ -32,6 +32,7 @@ jobs:
         uses: ./
         with:
           linear-api-key: ${{ secrets.LINEAR_API_KEY }}
+          comment: true # the plan as a pull request comment, too
         env:
           LINOPRESS_TEAM: ${{ vars.LINOPRESS_TEAM }} # the Linear team for the internal edition
       # On pull requests, plan wrote nothing: write the public edition so the site build can check

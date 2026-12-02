@@ -144,9 +144,13 @@ jobs:
 | `args`              |                                          | Extra CLI arguments, e.g. `--verbose`                                          |
 | `working-directory` | `.`                                      | Folder with `linopress.config`                                                 |
 | `linear-api-key`    | `LINEAR_API_KEY` from the environment    | Needed to push to Linear                                                       |
+| `comment`           | `false`                                  | On pull requests, also post the plan as a comment (edited on later pushes)     |
 | `save-manifest`     | `true`                                   | After `push`, save a changed manifest to a branch and open a pull request      |
 | `github-token`      | `github.token`                           | Token for the manifest branch and pull request                                 |
 | `manifest`          | `:(top,glob)**/.linopress-manifest.json` | Git pathspec of the manifests to save                                          |
+
+With `comment: true`, pull requests also get the plan as a comment, edited in place on later pushes
+(it needs `pull-requests: write`; pull requests from forks get only the job summary).
 
 Outputs: `command` (`plan` or `push`), `manifest-branch` and `manifest-pr` (when the manifest
 changed).
