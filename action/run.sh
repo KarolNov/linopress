@@ -106,7 +106,10 @@ echo "linopress ${args[*]}"
 status=${PIPESTATUS[0]}
 
 summary() { [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && echo -e "$*" >>"$GITHUB_STEP_SUMMARY"; return 0; }
-if [[ $status -eq 0 ]]; then summary "### Linopress $command\n"; else summary "### Linopress $command failed (exit $status)\n"; fi
+# One heading for the job summary and the pull request comment.
+if [[ "$command" == plan ]]; then heading="Planned docs updates (Linopress)"; else heading="Published docs updates (Linopress)"; fi
+[[ $status -eq 0 ]] || heading="$heading: $command failed, exit $status"
+summary "### $heading\n"
 summary '````text'
 [[ -n "${GITHUB_STEP_SUMMARY:-}" ]] && cat "$log" >>"$GITHUB_STEP_SUMMARY"
 summary '````'
@@ -127,8 +130,7 @@ comment_plan() {
   fi
 
   # GitHub caps a comment at 65536 characters; keep the end of a longer plan.
-  local body="$log.comment" limit=60000 heading="Planned docs updates (Linopress)"
-  [[ $status -eq 0 ]] || heading="Planned docs updates (Linopress): plan failed, exit $status"
+  local body="$log.comment" limit=60000
   {
     echo "$marker"
     echo "### $heading"
