@@ -118,6 +118,8 @@ The config is checked when loaded: an unknown option, a `team` on a Markdown edi
 - The footer links each source file at the pushed commit, using the git `origin` remote. Set a
   top-level `repository` (`"acme/billing"` or a full URL) if the remote uses an SSH host alias. Links
   appear only when the commit is on a remote branch, so push from a pushed commit or from CI.
+- Linear's version history records only edits made in Linear, not updates through its API, so
+  synced docs show no history there. The git history of the doc comments is the record.
 
 **`markdown`**: files in `out`, ready for VitePress or another static site generator.
 

@@ -1,6 +1,6 @@
 {
   "name": "linopress-cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Turn TypeScript doc comments into editions: a public Markdown docs site and an internal reference synced into Linear Documents.",
   "license": "MIT",
   "author": "Karol Novljaković",
@@ -9,7 +9,7 @@
     "url": "git+https://github.com/KarolNov/linopress.git",
     "directory": "packages/cli"
   },
-  "homepage": "https://github.com/KarolNov/linopress#readme",
+  "homepage": "https://linopress.karolnov.dev",
   "bugs": {
     "url": "https://github.com/KarolNov/linopress/issues"
   },
