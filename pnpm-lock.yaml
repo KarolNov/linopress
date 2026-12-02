@@ -18,8 +18,8 @@ importers:
         specifier: 1.0.0-rc.7
         version: 1.0.0-rc.7(@types/node@24.19.4)
       linopress-cli:
-        specifier: 0.1.0
-        version: 0.1.0(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3))
+        specifier: 0.2.0
+        version: 0.2.0(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3))
       typedoc:
         specifier: 0.28.20
         version: 0.28.20(typescript@6.0.3)
@@ -1373,8 +1373,8 @@ packages:
   linkify-it@5.0.2:
     resolution: {integrity: sha512-ONTm2jCMAVZjgQa/Fy1kScXsuOoF5NPTsoFBdE1KVIZ2vAh/r9+Bqo+0jINCBYnavTPQZz38QzFTme79ENoN3Q==}
 
-  linopress-cli@0.1.0:
-    resolution: {integrity: sha512-d43s1yVxY5vJ4K1/IgKYbTEkAcXgF5DesL5wB5hmqQRDJ/9UK9kj0+jCEI9QVsYiVPHhNPWAGF1gA3eImdd/4w==}
+  linopress-cli@0.2.0:
+    resolution: {integrity: sha512-AZzwifQn9nNVsvYX3WYJZA059ke1jDHI/MgeRRaFX25ZAoO5F8CjsUit0p4IDnJvRps73TDKUemMsJEN58Ti8g==}
     engines: {node: '>=22.18'}
     hasBin: true
     peerDependencies:
@@ -2916,7 +2916,7 @@ snapshots:
     dependencies:
       uc.micro: 2.1.0
 
-  linopress-cli@0.1.0(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3)):
+  linopress-cli@0.2.0(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(typescript@6.0.3)))(typedoc@0.28.20(typescript@6.0.3)):
     optionalDependencies:
       typedoc: 0.28.20(typescript@6.0.3)
       typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(typescript@6.0.3))
