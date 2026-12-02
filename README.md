@@ -70,6 +70,10 @@ edition with `typedocOptions: { excludeCategories: ["Team only"] }`. (TypeDoc's 
 removes a tag's text from comments; it doesn't hide the symbol.) A separate TypeDoc file per edition
 works too.
 
+**Broken doc comments.** Linopress validates like TypeDoc's own CLI. With `treatWarningsAsErrors` (or
+`treatValidationWarningsAsErrors`) in the TypeDoc options, a dangling `{@link}` or another TypeDoc
+warning fails `plan`, `push` and `print`, so `plan` in CI catches it.
+
 **Targets.** Each edition goes to one target, and the target decides how the Markdown is cleaned up:
 
 - `linear`: TypeDoc's `<a id>` anchors are removed and in-page `#` links unlinked (Linear shows the

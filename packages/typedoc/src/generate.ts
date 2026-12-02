@@ -157,10 +157,32 @@ export async function generateMarkdown(options: GenerateOptions): Promise<Genera
         if (files.length > 0) sources.set(event.url.split(sep).join("/"), files);
       },
     );
+    // As TypeDoc's own CLI: validate (dangling {@link}s, unexported types), and with
+    // treatWarningsAsErrors or treatValidationWarningsAsErrors stop on warnings, so `plan` in CI
+    // catches broken doc comments.
+    const strict = app.options.getValue("treatWarningsAsErrors");
+    const failOnWarnings = (step: string) => {
+      if (app.logger.hasErrors()) throw new Error(`TypeDoc reported errors ${step}, see above`);
+      if (strict && app.logger.hasWarnings()) {
+        throw new Error(`TypeDoc reported warnings ${step} (treatWarningsAsErrors), see above`);
+      }
+    };
     const project = await app.convert();
     if (!project) throw new Error(`TypeDoc failed to convert the project (${options.options})`);
+    failOnWarnings("while converting");
+    const before = app.logger.warningCount;
+    app.validate(project);
+    failOnWarnings("while validating");
+    if (
+      app.options.getValue("treatValidationWarningsAsErrors") &&
+      (app.logger.warningCount !== before || app.logger.validationWarningCount !== 0)
+    ) {
+      throw new Error(
+        "TypeDoc reported warnings while validating (treatValidationWarningsAsErrors), see above",
+      );
+    }
     await app.generateOutputs(project);
-    if (app.logger.hasErrors()) throw new Error("TypeDoc reported errors, see above");
+    failOnWarnings("while rendering");
 
     const pages = (await readMarkdownPages(out)).map((page): Page => {
       const files = sources.get(page.path);
