@@ -39,7 +39,7 @@ function parseEntry(path: string, raw: unknown): ManifestEntry {
   return {
     id: raw["id"],
     url: raw["url"],
-    // Older (spike) entries lack these; empty values make the next sync re-assert them.
+    // Older (unversioned) entries lack these; empty values make the next sync re-assert them.
     title: typeof raw["title"] === "string" ? raw["title"] : "",
     parentPath: typeof raw["parentPath"] === "string" ? raw["parentPath"] : null,
     sortOrder: typeof raw["sortOrder"] === "number" ? raw["sortOrder"] : -1,
@@ -65,7 +65,7 @@ function parseEntries(raw: unknown): ManifestEntries {
 }
 
 /**
- * Parses a manifest file. Also accepts the spike's unversioned format
+ * Parses a manifest file. Also accepts the original unversioned format
  * (`{ "team:<id>": { "<path>": { id, url, hash } } }`).
  */
 export function parseManifest(json: string): Manifest {

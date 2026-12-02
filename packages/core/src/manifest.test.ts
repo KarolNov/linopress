@@ -34,7 +34,7 @@ describe("manifest", () => {
     ).toThrow('Manifest asset "a.png"');
   });
 
-  it("reads the spike's unversioned format", () => {
+  it("reads the original unversioned format", () => {
     const m = parseManifest(
       JSON.stringify({ "team:T": { "client.md": { id: "1", url: "u", hash: "h" } } }),
     );

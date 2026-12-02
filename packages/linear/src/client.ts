@@ -46,7 +46,7 @@ function isRateLimited(status: number, errors: readonly GraphQLErrorEntry[] | un
 /**
  * Minimal Linear GraphQL client. We don't use `@linear/sdk` for document mutations because its
  * published schema lacks `parentDocumentId`, `subDocumentSortOrder` and `teamId`, which the live
- * API accepts (see docs/spike-findings.md, "Live API introspection").
+ * API accepts (check with `pnpm linear:introspect`).
  */
 export function createGraphQLClient(options: GraphQLClientOptions): GraphQLRequest {
   const doFetch = options.fetch ?? fetch;
