@@ -145,7 +145,7 @@ jobs:
 | `working-directory` | `.`                                      | Folder with `linopress.config`                                                 |
 | `linear-api-key`    | `LINEAR_API_KEY` from the environment    | Needed to push to Linear                                                       |
 | `save-manifest`     | `true`                                   | After `push`, save a changed manifest to a branch and open a pull request      |
-| `github-token`      | `github.token`                           | Token for the manifest pull request                                            |
+| `github-token`      | `github.token`                           | Token for the manifest branch and pull request                                 |
 | `manifest`          | `:(top,glob)**/.linopress-manifest.json` | Git pathspec of the manifests to save                                          |
 
 Outputs: `command` (`plan` or `push`), `manifest-branch` and `manifest-pr` (when the manifest
@@ -162,7 +162,7 @@ After a `push` that changed the manifest, it commits only the manifest to
 `linopress/manifest-<branch>` (one commit on top of what was published, force-pushed each time) and
 opens a pull request from it, or updates the open one. Merge it whenever convenient: until then,
 every run, `plan` on pull requests included, reads the manifest from that branch, so pushes in
-between update the same docs. Deleting the branch after merging is fine.
+between update the same docs. Once its pull request is merged, runs ignore the branch, and deleting it is fine.
 
 - The manifest is saved even when the push failed part-way, since the docs created so far are in it.
 - If the manifest changed but can't be saved (it's gitignored, the push ran on a tag, or the branch

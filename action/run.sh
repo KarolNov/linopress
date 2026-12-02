@@ -32,7 +32,8 @@ if [[ -n "${INPUT_EDITION:-}" ]]; then args+=("$INPUT_EDITION"); else args+=(--a
 [[ -n "${INPUT_TEAM:-}" ]] && args+=(--team "$INPUT_TEAM")
 [[ -n "${INPUT_PROJECT:-}" ]] && args+=(--project "$INPUT_PROJECT")
 if [[ -n "${INPUT_ARGS:-}" ]]; then
-  read -r -a extra <<<"$INPUT_ARGS"
+  # -d '': read every line, so a multi-line `args: |` keeps all its flags.
+  read -r -d '' -a extra <<<"$INPUT_ARGS" || true
   args+=("${extra[@]}")
 fi
 
@@ -74,12 +75,24 @@ elif [[ "${GITHUB_REF:-}" == refs/heads/* ]]; then
   base="${GITHUB_REF#refs/heads/}"
 fi
 mbranch="${base:+linopress/manifest-$base}"
-pending="" # sha of the manifest branch, when it exists
+pending="" # sha of the manifest branch, when it exists and isn't merged
+repo="${GITHUB_REPOSITORY:-}"
+export GH_TOKEN="${INPUT_GITHUB_TOKEN:-${GH_TOKEN:-}}"
+has_gh() { command -v gh >/dev/null && [[ -n "$repo" && -n "$GH_TOKEN" ]]; }
 
+# --depth=1 only in a shallow clone: in a full one it would make the repository shallow.
+depth=()
+[[ "$(git rev-parse --is-shallow-repository 2>/dev/null)" == true ]] && depth=(--depth=1)
 if [[ "$save" == true && -n "$mbranch" ]] && git rev-parse --git-dir >/dev/null 2>&1 &&
-  git fetch --quiet --depth=1 origin "refs/heads/$mbranch" 2>/dev/null; then
+  git fetch --quiet ${depth[@]+"${depth[@]}"} origin "refs/heads/$mbranch" 2>/dev/null; then
   pending="$(git rev-parse FETCH_HEAD)"
-  if git checkout "$pending" -- "$pathspec" 2>/dev/null; then
+  # A branch whose pull request was merged is stale: the base has that manifest, or a newer one.
+  if has_gh && gh pr list --repo "$repo" --head "$mbranch" --base "$base" --state merged \
+    --json headRefOid --jq '.[].headRefOid' 2>/dev/null | grep -qx "$pending"; then
+    echo "$mbranch (${pending:0:7}) is already merged; using the manifest from $base"
+    pending=""
+  fi
+  if [[ -n "$pending" ]] && git checkout "$pending" -- "$pathspec" 2>/dev/null; then
     git reset --quiet -- "$pathspec"
     echo "Using the manifest from $mbranch (${pending:0:7}), which may not be merged yet"
   fi
@@ -119,6 +132,12 @@ save_manifest() {
   fi
 
   git add -- "$pathspec" 2>/dev/null
+  # A manifest the pathspec doesn't match (the config's `manifest` or --manifest renamed it) would
+  # look unchanged and be dropped, so say so.
+  if [[ -z "$(git ls-files --cached -- "$pathspec")" ]]; then
+    echo "::warning title=Linopress manifest not found::No file matches the action's manifest input ($pathspec), so no manifest was saved. If linopress.config sets manifest, or args pass --manifest, set the manifest input to match."
+    return
+  fi
   # Nothing new since the last save: the manifest branch (or, without one, the base) has it.
   if git diff --cached --quiet "${pending:-HEAD}" -- "$pathspec"; then
     git reset --quiet -- "$pathspec"
@@ -135,11 +154,19 @@ save_manifest() {
   # request shows only the manifest change. Force-pushed: it holds no other work.
   if ! git -c user.name="github-actions[bot]" \
     -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-    commit --quiet --allow-empty -m "Update Linopress manifest" -- "$pathspec"; then
+    commit --quiet --no-verify --allow-empty -m "Update Linopress manifest" -- "$pathspec"; then
     lost "Couldn't commit the manifest."
     return
   fi
-  if ! git push --quiet --force origin "HEAD:refs/heads/$mbranch"; then
+  # Push with github-token, not checkout's credentials, so a PAT's pushes trigger workflows. An
+  # empty extraheader first clears the one actions/checkout persisted.
+  local auth=()
+  if [[ -n "${INPUT_GITHUB_TOKEN:-}" ]]; then
+    local server="${GITHUB_SERVER_URL:-https://github.com}"
+    auth=(-c "http.$server/.extraheader="
+      -c "http.$server/.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$INPUT_GITHUB_TOKEN" | base64 | tr -d '\n')")
+  fi
+  if ! git ${auth[@]+"${auth[@]}"} push --quiet --no-verify --force origin "HEAD:refs/heads/$mbranch"; then
     git reset --quiet --soft HEAD~1 && git reset --quiet -- "$pathspec"
     lost "Couldn't push $mbranch. Does the job have 'permissions: contents: write', and may it create that branch?"
     return
@@ -158,6 +185,17 @@ save_manifest() {
   # Back to what the base has (e.g. a push undid a pending change): no pull request needed.
   if [[ "$same_as_base" == true ]]; then
     summary "\nSaved the manifest to \`$mbranch\` (${sha:0:7}); it matches \`$base\`."
+    # A pull request opened for the earlier change would now be empty: close it.
+    local open
+    has_gh && open="$(gh pr list --repo "$repo" --head "$mbranch" --base "$base" --state open \
+      --json url --jq '.[0].url // empty' 2>/dev/null)"
+    if [[ -n "${open:-}" ]] && gh pr close "$open" --repo "$repo" \
+      --comment "The manifest matches \`$base\` again, so there's nothing to merge." >/dev/null 2>&1; then
+      echo "Closed the manifest pull request, which no longer changes anything: $open"
+      summary "Closed $open, which no longer changes anything."
+    elif [[ -n "${open:-}" ]]; then
+      summary "$open no longer changes anything: close it."
+    fi
     return
   fi
   open_pull_request "$sha"
@@ -165,10 +203,8 @@ save_manifest() {
 
 open_pull_request() {
   local url=""
-  local repo="${GITHUB_REPOSITORY:-}"
   local compare="${GITHUB_SERVER_URL:-https://github.com}/$repo/compare/$base...$mbranch?expand=1"
-  export GH_TOKEN="${INPUT_GITHUB_TOKEN:-${GH_TOKEN:-}}"
-  if command -v gh >/dev/null && [[ -n "$repo" && -n "$GH_TOKEN" ]]; then
+  if has_gh; then
     url="$(gh pr list --repo "$repo" --head "$mbranch" --base "$base" --state open \
       --json url --jq '.[0].url // empty' 2>/dev/null)"
     if [[ -n "$url" ]]; then

@@ -40,8 +40,9 @@ inputs:
     default: "true"
   github-token:
     description: >-
-      Token for opening the manifest pull request. A pull request opened with the default token
-      doesn't trigger workflows, so use a PAT or GitHub App token if the base branch requires checks.
+      Token for pushing the manifest branch and opening its pull request. Pushes and pull requests
+      made with the default token don't trigger workflows, so use a PAT or GitHub App token if the
+      base branch requires checks.
     default: ${{ github.token }}
   manifest:
     description: Git pathspec of the manifest files to save.
