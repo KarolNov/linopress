@@ -101,6 +101,81 @@ reference; the manifest keeps each file's hash, so only new or changed files are
 Markdown, it's copied to `<out>/_media/`. `plan` lists the uploads and warns about files that don't
 exist.
 
+## GitHub Action
+
+The action in this repository runs `plan` on pull requests and `push` on pushes to the default
+branch, and writes the CLI's output to the job summary:
+
+```yaml
+# .github/workflows/docs.yml
+name: Docs
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write # push saves the manifest to a branch
+  pull-requests: write # and opens a pull request to merge it
+
+concurrency:
+  group: linopress-${{ github.ref }} # one push at a time, so manifest saves don't race
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci # linopress-cli, TypeDoc and your project's dependencies
+      - uses: KarolNov/linopress@v0
+        with:
+          linear-api-key: ${{ secrets.LINEAR_API_KEY }}
+      # On push, the Markdown editions are now in their `out` folders: build and deploy the site here.
+```
+
+| Input               | Default                                  | Meaning                                                                        |
+| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------ |
+| `command`           | `auto`                                   | `plan`, `push`, or `auto`: `push` on a push to the default branch, else `plan` |
+| `edition`           | every edition (`--all`)                  | One edition from the config                                                    |
+| `team`, `project`   |                                          | Linear team or project id, overriding the config (needs `edition`)             |
+| `args`              |                                          | Extra CLI arguments, e.g. `--verbose`                                          |
+| `working-directory` | `.`                                      | Folder with `linopress.config`                                                 |
+| `linear-api-key`    | `LINEAR_API_KEY` from the environment    | Needed to push to Linear                                                       |
+| `save-manifest`     | `true`                                   | After `push`, save a changed manifest to a branch and open a pull request      |
+| `github-token`      | `github.token`                           | Token for the manifest branch and pull request                                 |
+| `manifest`          | `:(top,glob)**/.linopress-manifest.json` | Git pathspec of the manifests to save                                          |
+
+Outputs: `command` (`plan` or `push`), `manifest-branch` and `manifest-pr` (when the manifest
+changed).
+
+The action runs the `linopress` the project installs (it looks in `node_modules/.bin` from
+`working-directory` up to the repository root), because the config imports `linopress-cli/config` and
+TypeDoc needs the project's dependencies. Install them in a step before it.
+
+**The manifest in CI.** `push` records which Linear doc each page became in
+`.linopress-manifest.json`, and the next push needs that record to update those docs rather than
+create new ones. The action doesn't commit to your default branch, since it's often protected.
+After a `push` that changed the manifest, it commits only the manifest to
+`linopress/manifest-<branch>` (one commit on top of what was published, force-pushed each time) and
+opens a pull request from it, or updates the open one. Merge it whenever convenient: until then,
+every run, `plan` on pull requests included, reads the manifest from that branch, so pushes in
+between update the same docs. Once its pull request is merged, runs ignore the branch, and deleting it is fine.
+
+- The manifest is saved even when the push failed part-way, since the docs created so far are in it.
+- If the manifest changed but can't be saved (it's gitignored, the push ran on a tag, or the branch
+  can't be pushed), the job fails rather than lose it.
+- If only the pull request can't be opened, the job warns and links to open it by hand: the manifest
+  is already safe on the branch. To let the action open it, allow GitHub Actions to create pull
+  requests (Settings → Actions → General).
+- A pull request opened with the default `GITHUB_TOKEN` doesn't trigger workflows. If your default
+  branch requires checks, pass a PAT or GitHub App token as `github-token`.
+
+Markdown output isn't committed: it stays in the working tree for later steps, such as building the
+site.
+
 ## Repository layout
 
 ```
