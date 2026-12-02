@@ -88,7 +88,7 @@
         "title": "core/src/manifest",
         "parentPath": "README.md",
         "sortOrder": 10,
-        "hash": "5e57826c26e82e4d"
+        "hash": "59f8653405f554a9"
       },
       "core/src/model.md": {
         "id": "8713dca6-01e4-461d-9c05-aef912df47f4",
@@ -144,7 +144,7 @@
         "title": "linear/src/client",
         "parentPath": "README.md",
         "sortOrder": 17,
-        "hash": "ee2cd4c0fe62ce80"
+        "hash": "43c0b63121755e19"
       },
       "linear/src/target.md": {
         "id": "9941c338-092f-4dbc-b197-aac99a9e1159",
@@ -160,7 +160,7 @@
         "title": "linear/src/transforms",
         "parentPath": "README.md",
         "sortOrder": 19,
-        "hash": "f968a011e3e72180"
+        "hash": "11b47c963139b497"
       },
       "linopress-cli.md": {
         "id": "50968a1e-2140-4da0-a261-41aad16e30d5",
