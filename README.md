@@ -189,6 +189,8 @@ packages/
 example/                         Acme Billing: example usage (linopress.config.ts) and test fixture
 scripts/                         dev tools: linear:whoami (teams/projects), linear:introspect (live schema)
 docs/spike-findings.md           milestone 1 validation findings
+site/                            VitePress site for Linopress's own public edition (Cloudflare)
+linopress.config.ts              Linopress's own editions: typedoc.internal.json, typedoc.public.json
 ```
 
 Dependencies point one way: `cli → linear, markdown, typedoc → core`.
@@ -203,6 +205,20 @@ publishing it later is a `package.json` change.
 
 TypeDoc and typedoc-plugin-markdown are optional peer dependencies, loaded only when an edition
 uses `--typedoc`.
+
+## Linopress on itself
+
+Linopress documents itself with the published `linopress-cli` (a root devDependency), through the
+GitHub Action in [`.github/workflows/docs.yml`](.github/workflows/docs.yml):
+
+- **internal** (`typedoc.internal.json`): every module of every package, `@internal` included,
+  synced to Linear Documents in the team set by the `LINOPRESS_TEAM` repository variable.
+- **public** (`typedoc.public.json`): the `linopress-cli` exports without `@internal`, written to
+  `site/api/` and deployed as a VitePress site to Cloudflare (`cloudflare.config.ts`):
+  [linopress.karolnov.dev](https://linopress.karolnov.dev).
+
+Pull requests get a `plan` and a site build; pushes to `main` publish both. Locally:
+`pnpm docs:plan`, then `pnpm docs:api && pnpm docs:dev` to preview the site.
 
 ## Development
 

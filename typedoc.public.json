@@ -1,0 +1,24 @@
+{
+  "$schema": "https://typedoc-plugin-markdown.org/schema.json",
+  "entryPoints": [
+    "packages/cli/src/index.ts",
+    "packages/cli/src/config.ts",
+    "packages/cli/src/linear.ts",
+    "packages/cli/src/markdown.ts",
+    "packages/cli/src/typedoc.ts"
+  ],
+  "tsconfig": "tsconfig.docs.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "excludeInternal": true,
+  "outputFileStrategy": "modules",
+  "readme": "none",
+  "hidePageHeader": true,
+  "hideBreadcrumbs": true,
+  "useCodeBlocks": true,
+  "parametersFormat": "table",
+  "interfacePropertiesFormat": "table",
+  "enumMembersFormat": "table",
+  "disableSources": true,
+  "excludeExternals": true,
+  "treatWarningsAsErrors": true
+}

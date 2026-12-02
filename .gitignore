@@ -4,8 +4,13 @@ dist/
 *.tsbuildinfo
 .env
 .env.*
-/.linopress-manifest.json
 coverage/
 
 # Copied from the repo root by prepack
 packages/cli/LICENSE
+
+# The public edition and the site built from it (the Docs workflow builds both)
+site/api/
+site/.vitepress/cache/
+site/.vitepress/dist/
+.cloudflare/
