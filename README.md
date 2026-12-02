@@ -17,14 +17,9 @@ Linopress documents itself. Its public edition is the site at
 every push to `main`. In the video, a Linear issue `@`-mentions an internal-only doc, and Linear's
 agent answers a question about the issue from that doc:
 
-
-
 https://github.com/user-attachments/assets/4ab8460c-6907-4c5d-ac87-faefdf0ecd52
 
-
-
-See [GLOSSARY.md](GLOSSARY.md) for the vocabulary and [docs/spike-findings.md](docs/spike-findings.md)
-for the validation findings this build is based on. For a working setup, see [example/](example).
+For a working setup, see [example/](example) or this repo itself ([Linopress on itself](#linopress-on-itself)).
 
 ## Usage
 
@@ -207,7 +202,6 @@ packages/
   cli/       linopress-cli       the published package: bin `linopress` + subpath exports
 example/                         Acme Billing: example usage (linopress.config.ts) and test fixture
 scripts/                         dev tools: linear:whoami (teams/projects), linear:introspect (live schema)
-docs/spike-findings.md           milestone 1 validation findings
 site/                            VitePress site for Linopress's own public edition (Cloudflare)
 linopress.config.ts              Linopress's own editions: typedoc.internal.json, typedoc.public.json
 ```
@@ -240,7 +234,8 @@ locally, run `pnpm docs:api` and then `pnpm docs:dev`.
 
 ## Development
 
-Node ≥ 22.18, pnpm 10 (pinned in `packageManager`).
+Node ≥ 22.18, pnpm 10 (pinned in `packageManager`). [GLOSSARY.md](GLOSSARY.md) defines the words the
+code and docs use (edition, target, manifest, …).
 
 ```bash
 pnpm install
