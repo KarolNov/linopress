@@ -17,7 +17,11 @@ Linopress documents itself. Its public edition is the site at
 every push to `main`. In the video, a Linear issue `@`-mentions an internal-only doc, and Linear's
 agent answers a question about the issue from that doc:
 
-<!-- demo video: drag linopress-demo.mp4 onto the next line in GitHub's editor -->
+
+
+https://github.com/user-attachments/assets/4ab8460c-6907-4c5d-ac87-faefdf0ecd52
+
+
 
 See [GLOSSARY.md](GLOSSARY.md) for the vocabulary and [docs/spike-findings.md](docs/spike-findings.md)
 for the validation findings this build is based on. For a working setup, see [example/](example).
