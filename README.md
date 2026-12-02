@@ -19,7 +19,7 @@ agent answers a question about the issue from that doc:
 
 https://github.com/user-attachments/assets/4ab8460c-6907-4c5d-ac87-faefdf0ecd52
 
-For a working setup, see [example/](example).
+For a working setup, see [example/](example) or this repo itself ([Linopress on itself](#linopress-on-itself)).
 
 ## Usage
 
