@@ -20,5 +20,16 @@
   "enumMembersFormat": "table",
   "disableSources": true,
   "excludeExternals": true,
-  "treatWarningsAsErrors": true
+  "treatWarningsAsErrors": true,
+  "classPropertiesFormat": "table",
+  "typeAliasPropertiesFormat": "table",
+  "typeDeclarationFormat": "table",
+  "indexFormat": "table",
+  "tableColumnSettings": {
+    "hideModifiers": true,
+    "hideSources": true,
+    "hideInherited": true,
+    "hideDefaults": false,
+    "leftAlignHeaders": true
+  }
 }

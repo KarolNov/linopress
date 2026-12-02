@@ -17,7 +17,7 @@ export default defineConfig({
     // The linopress-cli exports without @internal: Markdown for the VitePress site in site/.
     public: {
       typedoc: "typedoc.public.json",
-      title: "API Reference",
+      title: "API reference",
       target: "markdown",
       out: "site/api",
     },
