@@ -216,17 +216,16 @@ uses `--typedoc`.
 
 ## Linopress on itself
 
-Linopress documents itself with the published `linopress-cli` (a root devDependency), through the
-GitHub Action in [`.github/workflows/docs.yml`](.github/workflows/docs.yml):
+Linopress publishes its own docs, using the released `linopress-cli` from npm:
 
-- **internal** (`typedoc.internal.json`): every module of every package, `@internal` included,
-  synced to Linear Documents in the team set by the `LINOPRESS_TEAM` repository variable.
-- **public** (`typedoc.public.json`): the `linopress-cli` exports without `@internal`, written to
-  `site/api/` and deployed as a VitePress site to Cloudflare (`cloudflare.config.ts`):
-  [linopress.karolnov.dev](https://linopress.karolnov.dev).
+- The public edition (`typedoc.public.json`) covers what `linopress-cli` exports. It's built into
+  the site at [linopress.karolnov.dev](https://linopress.karolnov.dev) from `site/`.
+- The internal edition (`typedoc.internal.json`) covers every module in `packages/` and goes to
+  Linear, in the team set by the `LINOPRESS_TEAM` repository variable.
 
-Pull requests get a `plan` and a site build; pushes to `main` publish both. Locally:
-`pnpm docs:plan`, then `pnpm docs:api && pnpm docs:dev` to preview the site.
+[`.github/workflows/docs.yml`](.github/workflows/docs.yml) runs the action: a plan on pull
+requests, and on `main` a push to Linear plus a deploy of the site to Cloudflare. To work on the site
+locally, run `pnpm docs:api` and then `pnpm docs:dev`.
 
 ## Development
 

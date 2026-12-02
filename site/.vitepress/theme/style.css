@@ -1,0 +1,17 @@
+/* Match the favicon's violet. */
+:root {
+  --vp-c-brand-1: #6d28d9;
+  --vp-c-brand-2: #7c3aed;
+  --vp-c-brand-3: #7c3aed;
+}
+.dark {
+  --vp-c-brand-1: #a78bfa;
+  --vp-c-brand-2: #8b5cf6;
+  --vp-c-brand-3: #7c3aed;
+}
+
+/* The prose under the home page's features: a readable line length, like the doc pages. */
+.home-notes {
+  max-width: 688px;
+  margin: 48px auto 0;
+}
