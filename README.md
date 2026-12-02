@@ -10,10 +10,17 @@ npx linopress-cli plan --all    # what publishing every edition would change
 LINEAR_API_KEY=lin_api_… npx linopress-cli push --all
 ```
 
-Status: milestone 4 (editions): each edition goes to its own target, Linear Documents or Markdown
-files for a docs site, and `--all` publishes them together. See [GLOSSARY.md](GLOSSARY.md) for the
-vocabulary and [docs/spike-findings.md](docs/spike-findings.md) for the validation findings this build
-is based on. For a working setup, see [example/](example).
+## Demo
+
+Linopress documents itself. Its public edition is the site at
+[linopress.karolnov.dev](https://linopress.karolnov.dev); its internal edition is synced into Linear on
+every push to `main`. In the video, a Linear issue `@`-mentions an internal-only doc, and Linear's
+agent answers a question about the issue from that doc:
+
+<!-- demo video: drag linopress-demo.mp4 onto the next line in GitHub's editor -->
+
+See [GLOSSARY.md](GLOSSARY.md) for the vocabulary and [docs/spike-findings.md](docs/spike-findings.md)
+for the validation findings this build is based on. For a working setup, see [example/](example).
 
 ## Usage
 
