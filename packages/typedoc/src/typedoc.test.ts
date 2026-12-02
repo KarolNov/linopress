@@ -51,6 +51,62 @@ describe("readMarkdownPages", () => {
   });
 });
 
+describe("generateMarkdown (validation)", () => {
+  /** A one-file project whose doc comment links to something that doesn't exist. */
+  async function danglingLinkProject(): Promise<string> {
+    const dir = await mkdtemp(join(tmpdir(), "linopress-test-"));
+    temps.push(dir);
+    await mkdir(join(dir, "src"));
+    await writeFile(
+      join(dir, "src", "index.ts"),
+      "/** Adds one. See {@link nonexistentThing}. */\nexport function inc(n: number): number {\n  return n + 1;\n}\n",
+    );
+    await writeFile(
+      join(dir, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          target: "es2022",
+          module: "esnext",
+          moduleResolution: "bundler",
+        },
+        include: ["src"],
+      }),
+    );
+    await writeFile(
+      join(dir, "typedoc.json"),
+      JSON.stringify({
+        name: "fixture",
+        entryPoints: ["./src/index.ts"],
+        tsconfig: "./tsconfig.json",
+        readme: "none",
+      }),
+    );
+    return join(dir, "typedoc.json");
+  }
+
+  it("fails on a dangling {@link} with treatWarningsAsErrors", async () => {
+    const options = await danglingLinkProject();
+    await expect(
+      generateMarkdown({ options, overrides: { treatWarningsAsErrors: true } }),
+    ).rejects.toThrow(/warnings/);
+  });
+
+  it("fails on it with treatValidationWarningsAsErrors", async () => {
+    const options = await danglingLinkProject();
+    await expect(
+      generateMarkdown({ options, overrides: { treatValidationWarningsAsErrors: true } }),
+    ).rejects.toThrow(/warnings/);
+  });
+
+  it("only warns about it by default", async () => {
+    const options = await danglingLinkProject();
+    const { out, pages } = await generateMarkdown({ options });
+    temps.push(out);
+    expect(pages.map((p) => p.path)).toContain("README.md");
+  });
+});
+
 describe("generateMarkdown (example)", () => {
   const options = fileURLToPath(new URL("../../../example/typedoc.json", import.meta.url));
 

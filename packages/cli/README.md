@@ -101,6 +101,8 @@ An edition is one view of your API for one audience, published to one target. Ed
 - For an audience of your own, tag symbols with a category (`@category Team only`) and leave it out
   with `typedocOptions: { excludeCategories: ["Team only"] }`. TypeDoc's `excludeTags` only removes
   a tag's text from comments; it doesn't hide the symbol.
+- `{ treatWarningsAsErrors: true }` (or `treatValidationWarningsAsErrors`) makes TypeDoc warnings,
+  such as a dangling `{@link}`, fail `plan`, `push` and `print`, so CI catches broken doc comments.
 
 The config is checked when loaded: an unknown option, a `team` on a Markdown edition or a missing
 `out` is an error.
