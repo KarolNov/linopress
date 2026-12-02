@@ -127,8 +127,8 @@ comment_plan() {
   fi
 
   # GitHub caps a comment at 65536 characters; keep the end of a longer plan.
-  local body="$log.comment" limit=60000 heading="Linopress plan"
-  [[ $status -eq 0 ]] || heading="Linopress plan failed (exit $status)"
+  local body="$log.comment" limit=60000 heading="Planned docs updates (Linopress)"
+  [[ $status -eq 0 ]] || heading="Planned docs updates (Linopress): plan failed, exit $status"
   {
     echo "$marker"
     echo "### $heading"
